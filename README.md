@@ -61,13 +61,18 @@ of lookups.
 **Collegiate Dictionary with Audio**）。沒有的話會改去解析網頁，查幾個字之後
 就會被 Cloudflare 擋下來。
 
-You also need a note type with the right fields. **Tools › AnkiPop › Check
-setup** tells you whether yours has them; one that does is
-[here](https://github.com/shhschen/AnkiPop/tree/main/notetype).
+You also need a deck and a note type with the right fields. **Tools ›
+AnkiPop › Create the deck and note type** makes both, from the copy in
+[`src/ankipop_addon/notetype/`](src/ankipop_addon/notetype) that ships with
+the add-on. It never touches a note type you already have — if one by that
+name exists it is left exactly as it is, and **Check setup** will tell you
+whether its fields fit.
 
-你還需要一個欄位對得上的筆記類型。**工具 › AnkiPop › Check setup** 會告訴你
-現在這個行不行；
-[這裡](https://github.com/shhschen/AnkiPop/tree/main/notetype)有一個現成的。
+你還需要一個牌組和一個欄位對得上的筆記類型。**工具 › AnkiPop › Create the
+deck and note type** 會用附加元件自帶的那一份
+（[`src/ankipop_addon/notetype/`](src/ankipop_addon/notetype)）建好兩個。
+它不會動你已經有的筆記類型 —— 同名的話原封不動，**Check setup** 會告訴你
+它的欄位合不合用。
 
 ---
 
@@ -131,13 +136,33 @@ add-on, and without it you have a manual lookup box. **If a global mouse
 hook inside Anki is not something you want, the honest answer is not to
 switch it off here but to use the
 [standalone version](https://github.com/shhschen/AnkiPop)**, which does the
-same job from its own process, where a fault cannot reach your collection.
+same job from its own process.
 
 設定裡的 `listen_on_start` 可以不啟用鉤子，但要講清楚那剩下什麼：**抓雙擊
 就是這個附加元件存在的理由**，關掉之後只剩一個手動查詢框。**不能接受 Anki
 裡面有全域滑鼠鉤子的話，誠實的答案不是把它關掉，而是改用
-[獨立版](https://github.com/shhschen/AnkiPop)** —— 它在自己的行程裡做同樣的
-事，出問題碰不到你的學習資料。
+[獨立版](https://github.com/shhschen/AnkiPop)** —— 它在自己的行程裡做同樣的事。
+
+### Same hook, different blast radius ／ 同一個鉤子，不同的波及範圍
+
+The hook is the same code in both: literally the same file. What differs
+is the process it runs in, so what differs is the blast radius, not the
+chance of a fault. A fault in the standalone tool costs you the tool; the
+same fault here takes Anki down with it. Anki survives being killed --
+SQLite with a write-ahead log -- so the realistic worst case is reopening
+it rather than a damaged collection, but it is still your session. Security
+software also attributes the behaviour differently: a small script it does
+not recognise, against Anki itself. And the standalone is not simply safer:
+it needs AnkiConnect, which leaves an HTTP server listening on localhost
+that anything on your machine can drive your collection through.
+
+鉤子本身兩邊是同一份程式碼 —— 字面上同一個檔案。差的是它跑在哪個行程裡，
+所以差的是**出事時波及的範圍**，不是出事的機率。獨立版出事就是那支工具掛掉；
+同樣的錯誤在這裡會把 Anki 一起帶走。Anki 被強制結束是活得下來的（SQLite 加
+預寫日誌），實際最壞的情況是重開，不是 collection 壞掉 —— 但那仍然是你的
+Anki。防毒軟體歸咎的對象也不一樣：一支它不認識的小腳本，和 Anki 本身。而且
+獨立版不是單純比較安全：它需要 AnkiConnect，那會在 localhost 留一個 HTTP
+伺服器，機器上任何東西都能透過它操作你的 collection。
 
 Two things keep the capture from being obnoxious: Windows' clipboard
 **sequence number** says whether Ctrl+C actually produced anything, so

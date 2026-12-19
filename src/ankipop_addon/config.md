@@ -15,8 +15,8 @@
   for new cards. The note type needs the fields `Key`, `Word`, `Context`,
   `FrontContext`, `Back`, `BackDefOnly`, `Reverse`, `VocabAudio` and
   `Context Audio`; **Tools › AnkiPop › Check setup** tells you whether yours
-  does. One that matches is at
-  [github.com/shhschen/AnkiPop](https://github.com/shhschen/AnkiPop/tree/main/notetype).
+  does, and **Create the deck and note type** makes a matching pair from the
+  copy that ships with this add-on.
 - **`download_audio`** — fetch the pronunciation mp3 into your media folder.
 
 ### Catching words
@@ -25,8 +25,10 @@
   Setting it to `false` leaves you Tools › AnkiPop › Look up a word, and not
   much else: catching double-clicks is what this add-on is for. If a global
   mouse hook inside Anki is not something you want, the
-  [standalone version](https://github.com/shhschen/AnkiPop) does the same
-  job from its own process.
+  [standalone version](https://github.com/shhschen/AnkiPop) runs the same
+  hook from its own process, so a fault there costs you that tool instead of
+  your Anki session — at the price of needing AnkiConnect, which listens on
+  localhost.
 - **`settle`** — seconds to wait after the double-click before sending
   Ctrl+C. Raise it if a slow application keeps missing the selection.
 - **`copy_timeout`** — how long to wait for the clipboard to change before

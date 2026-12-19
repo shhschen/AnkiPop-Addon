@@ -1,0 +1,262 @@
+/* ============================================================
+   MW_Word_of_the_day — card styling
+   Part of AnkiPop: https://github.com/shhschen/AnkiPop
+   MIT, same as the rest of the project.
+
+   Written from scratch for this repository. Only the class names
+   are shared with the cards this note type grew out of — names are
+   the interface the templates and the importer address, so keeping
+   them means existing notes keep rendering. Every declaration here
+   is original.
+
+   The palette is one dark theme; Anki's night mode is honoured but
+   the card is dark either way, which is deliberate. Change the
+   custom properties below and everything follows.
+   ============================================================ */
+
+.card,
+.wordwise-dark {
+  --bg: #151c23;
+  --panel: #1f262e;
+  --border: #2b3540;
+  --text: #e0e3e6;
+  --muted: #959faa;
+  --accent: hsl(50deg 100% 70%);
+  --accent-soft: hsl(50deg 100% 50% / 15%);
+  --accent-line: hsl(50deg 100% 50% / 80%);
+  --radius: 10px;
+  --sans: "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --serif: Georgia, "Times New Roman", serif;
+}
+
+.card {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.6;
+  text-align: left;
+  padding: 0;
+}
+
+.card-wrapper {
+  display: flex;
+  justify-content: center;
+  padding: 18px 14px;
+}
+
+#wordwise-content {
+  width: 100%;
+  max-width: 34em;
+}
+
+/* ------------------------------------------------- 正面 / front ---- */
+.card-front {
+  position: relative;
+  padding: 30px 22px 34px;
+}
+
+.word-only {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 4em;
+}
+
+.target-word {
+  font-family: var(--serif);
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  background: var(--accent-soft);
+  border-bottom: 2px solid var(--accent-line);
+  padding: 0.05em 0.25em 0.02em;
+}
+
+/* ---------------------------------------------- 語言標記 / badge ---- */
+.wordwise-language-indicator-wrapper {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+}
+
+.wordwise-language-indicator {
+  position: relative;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  cursor: default;
+}
+
+.wordwise-language-tooltip {
+  position: absolute;
+  top: 130%;
+  right: 0;
+  white-space: nowrap;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-size: 11px;
+  color: var(--text);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.wordwise-language-indicator:hover .wordwise-language-tooltip { opacity: 1; }
+
+/* -------------------------------------------------- 背面 / back ---- */
+.lookup-card {
+  position: relative;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.lookup-card-inner { padding: 20px 22px 16px; }
+
+.lookup-header { margin-bottom: 10px; }
+
+.lookup-word {
+  font-family: var(--serif);
+  font-size: 27px;
+  font-weight: 600;
+  background: var(--accent-soft);
+  border-bottom: 2px solid var(--accent-line);
+  display: inline-block;
+  padding: 0.02em 0.22em;
+}
+
+.lookup-pronunciation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.lookup-pronunciation-text { font-family: var(--serif); }
+
+.lookup-meta {
+  margin-top: 4px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lookup-part-of-speech {
+  font-style: italic;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.lookup-definition {
+  margin-top: 12px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+/* --------------------------------------------- 例句 / context ---- */
+.lookup-context { margin-top: 16px; }
+
+.lookup-context-label {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.lookup-context-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.lookup-context-text {
+  flex: 1;
+  font-size: 15px;
+  font-style: italic;
+  color: var(--muted);
+}
+
+/* 目標單字：由樣板的 JS 依 Word 欄位找出來後包上 .context-target，
+   不是靠 Context 欄位自己的標記 —— 那些標記來源不一致。 */
+.lookup-context-text .context-target {
+  color: var(--accent);
+  font-weight: 600;
+  font-style: inherit;     /* 例句本身已經是斜體，不要再疊一層 */
+}
+
+.lookup-context-audio { flex: none; }
+
+/* ------------------------------------------------- 音檔 / audio ---- */
+.audio-button-container {
+  display: inline-flex;
+  align-items: center;
+}
+
+.audio-button-web,
+.lookup-audio-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.7em;
+  height: 1.7em;
+  border-radius: 50%;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.12s ease, background 0.12s ease;
+}
+
+.audio-button-web:hover,
+.lookup-audio-button:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Anki 自己的播放鍵藏起來，點擊由上面那顆漂亮的轉發過去 */
+.audio-button-anki,
+.lookup-context-audio .soundLink,
+.audio-button-anki .soundLink { display: none; }
+
+.replay-button.soundLink svg { display: none; }
+
+/* ------------------------------------------- 反向卡 / reverse ---- */
+.reverse-label-wrapper {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+}
+
+.reverse-label {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.reverse-spacer { height: 6px; }
+
+/* ------------------------------------------------ 頁尾 / footer ---- */
+.lookup-footer {
+  margin-top: 18px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.lookup-footer-brand,
+.lookup-footer-report {
+  font-size: 12px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.lookup-footer-brand:hover { color: var(--accent); }
+
+/* ------------------------------------------------ 手機 / mobile ---- */
+@media (max-width: 420px) {
+  .lookup-card-inner { padding: 16px 16px 12px; }
+  .target-word { font-size: 28px; }
+  .lookup-word { font-size: 23px; }
+}

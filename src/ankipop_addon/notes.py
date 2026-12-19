@@ -8,9 +8,17 @@ works, and media handled by Anki rather than by a base64 round trip.
 """
 
 import html
+import json
+import os
 import re
 
 from . import dictionary
+
+# The note type ships with the add-on, so a new user does not have to go
+# and fetch one from somewhere else before the first card will save.
+NOTETYPE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "notetype")
+CARD_NAME = "MW_WOTD Basic"
 
 PLAY_SVG = (
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" '
@@ -128,6 +136,42 @@ def check(col, deck_name, notetype_name):
             problems.append("note type %r is missing fields: %s"
                             % (notetype_name, ", ".join(missing)))
     return problems
+
+
+def _bundled(name):
+    with open(os.path.join(NOTETYPE_DIR, name), encoding="utf-8") as fh:
+        return fh.read()
+
+
+def install_notetype(col, name):
+    """Create the bundled note type, if it is not already there.
+
+    Returns a line describing what happened. Nothing here touches existing
+    notes: an add-on that quietly rewrote a note type you already had would
+    be changing how every card of that type looks.
+    """
+    if col.models.by_name(name) is not None:
+        return "note type %r was already there, left alone" % name
+
+    models = col.models
+    notetype = models.new(name)
+    for field in json.loads(_bundled("fields.json")):
+        models.add_field(notetype, models.new_field(field))
+    template = models.new_template(CARD_NAME)
+    template["qfmt"] = _bundled("Front.html")
+    template["afmt"] = _bundled("Back.html")
+    models.add_template(notetype, template)
+    notetype["css"] = _bundled("styling.css")
+    models.add(notetype)
+    return "created note type %r" % name
+
+
+def install_deck(col, name):
+    """Create the deck if it is missing. col.decks.id() does both."""
+    if col.decks.by_name(name) is not None:
+        return "deck %r was already there" % name
+    col.decks.id(name)
+    return "created deck %r" % name
 
 
 def find_existing(col, deck_name, word):

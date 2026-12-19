@@ -30,7 +30,7 @@ own process.
 
 from aqt import gui_hooks, mw
 from aqt.qt import QAction, QKeySequence
-from aqt.utils import getText, showInfo, tooltip
+from aqt.utils import askUser, getText, showInfo, tooltip
 
 from . import dictionary
 from . import notes
@@ -136,6 +136,33 @@ class AnkiPop:
             return
         self.lookup(word)
 
+    def setup(self):
+        """Create the deck and note type this add-on writes to."""
+        settings = self.settings()
+        deck, notetype = settings.get("deck"), settings.get("model")
+        problems = notes.check(mw.col, deck, notetype)
+        if not problems:
+            showInfo("Deck %r and note type %r are already set up."
+                     % (deck, notetype), parent=mw, title="AnkiPop")
+            return
+        if not askUser(
+                "Create what is missing?\n\n"
+                "  deck: %s\n  note type: %s\n\n"
+                "Existing notes are not touched. If you already have a note "
+                "type by that name it is left exactly as it is."
+                % (deck, notetype), parent=mw, title="AnkiPop"):
+            return
+        try:
+            lines = [notes.install_deck(mw.col, deck),
+                     notes.install_notetype(mw.col, notetype)]
+        except Exception as exc:
+            showInfo("Could not finish: %s" % exc, parent=mw, title="AnkiPop")
+            return
+        mw.reset()
+        left = notes.check(mw.col, deck, notetype)
+        lines.append("Setup: " + ("ok" if not left else "; ".join(left)))
+        showInfo("\n".join(lines), parent=mw, title="AnkiPop")
+
     def check(self):
         settings = self.settings()
         problems = notes.check(mw.col, settings.get("deck"),
@@ -206,6 +233,10 @@ def _build_menu():
     menu.addAction(manual)
 
     menu.addSeparator()
+    setup = QAction("Create the deck and note type\u2026", mw)
+    setup.triggered.connect(addon.setup)
+    menu.addAction(setup)
+
     check = QAction("Check setup\u2026", mw)
     check.triggered.connect(addon.check)
     menu.addAction(check)

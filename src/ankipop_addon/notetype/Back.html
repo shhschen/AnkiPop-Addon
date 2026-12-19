@@ -1,0 +1,250 @@
+<div class="wordwise-dark">
+	<div class="card-wrapper">
+		<div id="wordwise-content">
+  		{{Back}}
+		</div>
+	</div>
+</div>
+
+<!-- 放在外面，等等再用 JS 搬進去 -->
+<div id="context-source" style="display:none;">
+  {{#Context}}
+  <div class="lookup-context">
+    <div class="lookup-context-label">Context</div>
+    <div class="lookup-context-row">
+      <div class="lookup-context-text">
+        {{Context}}
+      </div><div class="lookup-context-audio"></div>
+    </div>
+  </div>
+  {{/Context}}
+</div>
+
+<!-- 例句上色要用的目標單字。
+     刻意讀這個欄位、不去解析 {{Back}} 裡的 HTML，
+     也不去相信 Context 欄位自己的標記（見下面第 4 段的說明）。 -->
+<div id="target-word-source" style="display:none;">{{Word}}</div>
+
+<!-- 單字發音：維持隱藏，由 Wordwise 原本那顆按鈕轉發點擊 -->
+<div id="hidden-audio" style="display:none;">
+  {{VocabAudio}}
+</div>
+
+<!-- 例句發音：Anki 會把 [sound:] 轉成 .soundLink 按鈕，
+     由下面的 JS 搬到 Context 旁邊，變成看得見的播放鈕。
+
+     擺在 hidden-audio 後面是刻意的 —— Anki 的自動播放會照樣板裡
+     出現的順序走，所以會先念單字、再念例句。
+     （牌組選項若關掉「自動播放」，兩顆按鈕都還是可以手動點。） -->
+<div id="context-audio-source" style="display:none;">{{Context Audio}}</div>
+
+<script>
+(function() {
+  'use strict';
+
+  /* =========================================================
+     1. 例句播放鈕
+        把 Anki 原生的 .soundLink 整顆搬到 Context 的插槽裡，
+        而不是另做一顆按鈕再轉發點擊 —— 原生按鈕在桌面版、
+        AnkiMobile、AnkiDroid 上都能用，CSS 裡也早就有它的樣式
+        （含深色模式），不必多寫。
+
+        先搬按鈕、再搬整個 Context 區塊，按鈕就會跟著一起過去，
+        不必處理兩次搬移的先後順序。
+     ========================================================= */
+  function attachContextAudio() {
+    const slot = document.querySelector('.lookup-context-audio');
+    if (!slot) return false;
+    if (slot.querySelector('.soundLink')) return true;      // 已經搬過了
+    const link = document.querySelector(
+      '#context-audio-source .soundLink, #context-audio-source a.soundLink');
+    if (!link) return false;
+    slot.appendChild(link);
+    return true;
+  }
+
+  // 多數情況下 soundLink 在腳本執行時就已經在 DOM 裡；
+  // AnkiDroid 偶爾晚一步，所以失敗才輪詢。
+  if (!attachContextAudio()) {
+    const audioTimer = setInterval(() => {
+      if (attachContextAudio()) clearInterval(audioTimer);
+    }, 100);
+    setTimeout(() => clearInterval(audioTimer), 5000);
+  }
+
+
+  /* =========================
+     2. 插入 Context 到卡片內部
+     ========================= */
+  const insertTimer = setInterval(() => {
+    const card = document.querySelector('.lookup-card-inner');
+    const context = document.querySelector('#context-source .lookup-context');
+
+    if (card && context) {
+      clearInterval(insertTimer);
+
+      // 插到 definition 後面（最自然）
+      const definition = card.querySelector('.lookup-definition');
+
+      if (definition) {
+        definition.after(context);
+      } else {
+        card.appendChild(context);
+      }
+    }
+  }, 100);
+
+  setTimeout(() => clearInterval(insertTimer), 10000);
+
+
+  /* =========================
+     3. Audio 按鈕替換（單字發音）
+     ========================= */
+  const timer = setInterval(() => {
+    const originalBtn = document.querySelector('.lookup-audio-button, .audio-button-web');
+    const localAudioLink = document.querySelector('#hidden-audio .soundLink, #hidden-audio a.soundLink');
+
+    if (originalBtn && localAudioLink) {
+      clearInterval(timer);
+
+      originalBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        localAudioLink.click();
+
+        originalBtn.classList.add('playing');
+        setTimeout(() => originalBtn.classList.remove('playing'), 1000);
+      }, true);
+
+      console.log("Wordwise audio button re-routed to local file.");
+    }
+  }, 100);
+
+  setTimeout(() => clearInterval(timer), 10000);
+
+
+  /* =========================================================
+     4. 把例句裡的目標單字包起來上色
+
+        不靠 Context 欄位自己的標記。那些標記來源不一致：
+        WOTD 腳本寫 <em>，舊卡有 <strong>、有
+        <span style="font-style: italic">，有包住「整句」的
+        <span style="font-style: inherit">（選到它整句都會變色），
+        也有拿 <em> 標出處的（quorum 那張的 NPR），
+        而且 355 張裡有 207 張根本是純文字、什麼標記都沒有。
+
+        所以改成拿 Word 欄位去句子裡找，找到才包上
+        .context-target，顏色全部交給 CSS。找不到就什麼都不做，
+        例句維持原樣 —— 最壞的情況是沒上色，不會弄壞卡片。
+
+        比對要容許的情形（全部拿 355 張實測過）：
+          詞形變化  cringe → cringed、hobnob → hobnobbing
+          連字號    kith-and-kin → "kith and kin"（Word 欄位的
+                    連字號來自 M-W 網址，句子裡是空白）
+          重音符號  metier → métier
+          拼法差異  demeanour → demeanor（退而求其次抓字首）
+     ========================================================= */
+  const VOWELS = 'aeiou';
+  const ACCENTS = { a:'aáàâäãå', c:'cç', e:'eéèêë', i:'iíìîï',
+                    n:'nñ', o:'oóòôöõ', u:'uúùûü', y:'yýÿ' };
+
+  function escChar(ch) {
+    const low = ch.toLowerCase();
+    if (ACCENTS[low]) return '[' + ACCENTS[low] + ']';
+    if (low === '-') return '[-\\s]';
+    return low.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+  function esc(tok) { return Array.from(tok).map(escChar).join(''); }
+
+  // 去掉字尾的 e / 子音+y，讓 cringe→cringed、toady→toadying 也抓得到
+  function stemOf(t) {
+    if (t.length > 3 && t.slice(-1) === 'e') return t.slice(0, -1);
+    if (t.length > 3 && t.slice(-1) === 'y' && VOWELS.indexOf(t.slice(-2, -1)) < 0)
+      return t.slice(0, -1);
+    return t;
+  }
+  function tokenPat(t) {
+    return t.length <= 3 ? esc(t) + '(?:s|es|ed|ing)?'
+                         : esc(stemOf(t)) + '[a-z]{0,4}';
+  }
+
+  // 自己做詞界，不用 \b —— JS 的 \w 只認 ASCII，所以 "élan" 這種
+  // 以重音字母開頭的字，前面接空白時 \b 根本不成立，整個抓不到。
+  // 前面用一個「非字母」群組（可為空，字串開頭時），後面用
+  // 前瞻；真正的字落在第 2 群，位置 = m.index + m[1].length。
+  const WORDCH = 'A-Za-z0-9_\\u00c0-\\u024f';
+  function anchored(core) {
+    return '(^|[^' + WORDCH + '])(' + core + ')(?![' + WORDCH + '])';
+  }
+
+  // 由嚴到寬三式，前面的抓不到才用後面的
+  function patternsFor(word) {
+    const w = String(word).trim().toLowerCase();
+    const toks = w.split(/\s+/).filter(Boolean);
+    if (!toks.length) return [];
+    const out = [];
+    out.push(anchored(tokenPat(toks[0]) +
+             toks.slice(1).map(t => '[\\s-]+' + esc(t)).join('')));
+    const head = toks[0].split('-')[0];
+    if ((toks.length > 1 || toks[0].indexOf('-') >= 0) && head.length >= 4)
+      out.push(anchored(tokenPat(head)));
+    const bare = w.replace(/[^a-z]/g, '');
+    const n = Math.max(5, Math.floor(bare.length * 0.6));
+    if (bare.length > n) out.push(anchored(esc(bare.slice(0, n)) + '[a-z]*'));
+    return out;
+  }
+
+  // 只走文字節點，所以不會動到標籤屬性
+  // （quorum 那張的 <a href="https://...merriam-webster..."> 就是靠這點保住的）
+  function markFirst(host, rx) {
+    const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, null, false);
+    const nodes = [];
+    let n;
+    while ((n = walker.nextNode())) nodes.push(n);
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
+      const parent = node.parentNode;
+      if (!parent || (parent.closest && parent.closest('a, .context-target'))) continue;
+      const m = rx.exec(node.nodeValue);
+      if (!m) continue;
+      const hit = node.splitText(m.index + m[1].length);   // 跳過前面那個分界字元
+      hit.splitText(m[2].length);
+      const span = document.createElement('span');
+      span.className = 'context-target';
+      span.textContent = hit.nodeValue;
+      hit.parentNode.replaceChild(span, hit);
+      return true;
+    }
+    return false;
+  }
+
+  function highlightContextTarget() {
+    const host = document.querySelector('.lookup-context-text');
+    if (!host) return false;                       // 這張卡沒有例句
+    if (host.getAttribute('data-target-marked')) return true;
+    const src = document.querySelector('#target-word-source');
+    const word = src ? src.textContent.trim() : '';
+    if (!word) return false;
+
+    const pats = patternsFor(word);
+    for (let i = 0; i < pats.length; i++) {
+      let rx;
+      try { rx = new RegExp(pats[i], 'i'); } catch (e) { continue; }
+      if (markFirst(host, rx)) break;
+    }
+    host.setAttribute('data-target-marked', '1');  // 沒找到也不再重試
+    return true;
+  }
+
+  // 第 2 段會把整個 .lookup-context 搬進卡片，包好的 span 會跟著走，
+  // 所以這裡先做先贏，不必等搬完，也就不會先閃一下沒顏色的句子。
+  if (!highlightContextTarget()) {
+    const hlTimer = setInterval(() => {
+      if (highlightContextTarget()) clearInterval(hlTimer);
+    }, 100);
+    setTimeout(() => clearInterval(hlTimer), 5000);
+  }
+
+})();
+</script>

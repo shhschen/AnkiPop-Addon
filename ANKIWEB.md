@@ -102,9 +102,20 @@ There is a `listen_on_start` setting that stops the hook being armed, but
 be clear about what that leaves: the double-click capture *is* the point of
 this add-on, and without it you have a manual lookup box. **If a global
 mouse hook inside Anki is not something you want, the honest answer is not
-to turn it off here but to use the standalone version**, which does the
-same job from its own process, where a fault cannot reach your collection:
-<https://github.com/shhschen/AnkiPop>
+to turn it off here but to use the standalone version**, which runs the
+same hook from its own process: <https://github.com/shhschen/AnkiPop>
+
+To be exact about that difference, because it is easy to oversell: the hook
+is the same code in both, literally the same file. What differs is the
+process it runs in, so what differs is the blast radius, not the chance of
+a fault. A fault in the standalone tool costs you the tool; the same fault
+here takes Anki down with it. Anki survives being killed — SQLite with a
+write-ahead log — so the realistic worst case is reopening it rather than a
+damaged collection, but it is still your session. Security software also
+attributes the behaviour differently: a small script it does not recognise,
+against Anki itself. And the standalone is not simply safer, because it
+needs AnkiConnect, which leaves an HTTP server listening on localhost that
+anything on your machine can drive your collection through.
 
 Two things stop the capture being obnoxious: Windows' clipboard sequence
 number says whether Ctrl+C actually produced anything, so double-clicking a
@@ -119,10 +130,11 @@ trimmed.
    the **Collegiate Dictionary with Audio**, then paste it into Tools ›
    AnkiPop › Settings. Without a key it parses the website instead, which
    Cloudflare stops after a handful of lookups.
-2. **A note type with the right fields.** Tools › AnkiPop › Check setup
-   says whether yours has them. One that does, with the card template and
-   stylesheet, is at
-   [github.com/shhschen/AnkiPop](https://github.com/shhschen/AnkiPop/tree/main/notetype).
+2. **A deck and a note type with the right fields.** Tools › AnkiPop ›
+   Create the deck and note type makes both, from a copy that ships with
+   the add-on. It never touches a note type you already have: one by that
+   name is left exactly as it is, and Check setup says whether its fields
+   fit.
 
 ### Using it
 
@@ -159,13 +171,18 @@ bundled. Using the Developer API means agreeing to
 剪貼簿，然後把剪貼簿還原。鉤子跑在 Anki 自己的行程裡，因為 Anki 內嵌直譯器、
 沒有附 `python.exe` 可以拿來啟動輔助行程。設定裡的 `listen_on_start` 可以不
 啟用鉤子，但那等於只剩手動查詢 —— **不能接受這個鉤子的話，該用的是
-[獨立版](https://github.com/shhschen/AnkiPop)**，它在自己的行程裡做同樣的事，
-出問題碰不到你的學習資料。
+[獨立版](https://github.com/shhschen/AnkiPop)**。
 
-要做得出卡片還需要兩樣東西：一把免費的
+把這個差別講準確：鉤子兩邊是同一份程式碼，差的是跑在哪個行程裡，所以差的是
+**出事時波及的範圍**，不是出事的機率。獨立版出事是那支工具掛掉，同樣的錯誤
+在這裡會把 Anki 一起帶走（Anki 被強制結束活得下來，最壞是重開，不是資料壞
+掉）。而且獨立版也不是單純比較安全 —— 它需要 AnkiConnect，那會在 localhost
+留一個 HTTP 伺服器。
+
+要做得出卡片還需要一把免費的
 [Merriam-Webster API key](https://dictionaryapi.com/register/index)（選
-Collegiate Dictionary with Audio），以及一個欄位對得上的筆記類型（現成的在
-[這裡](https://github.com/shhschen/AnkiPop/tree/main/notetype)，工具 ›
-AnkiPop › Check setup 會告訴你現在這個行不行）。
+Collegiate Dictionary with Audio）。牌組和筆記類型用 **工具 › AnkiPop ›
+Create the deck and note type** 一鍵建立，用的是附加元件自帶的那一份；已經有
+同名筆記類型的話它不會動，Check setup 會告訴你欄位合不合用。
 
 ---
