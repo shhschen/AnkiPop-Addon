@@ -1,8 +1,7 @@
 """The lookup window.
 
-Qt rather than the standalone tool's tkinter, which buys two things for
-free: it inherits whatever interface scaling Anki is set to, so there is no
-zoom control to build, and it looks like the rest of Anki.
+Qt rather than the standalone tool's tkinter, so it inherits whatever
+interface scaling Anki is set to and there is no zoom control to build.
 
 Threading rule: everything in here runs on Anki's main thread. The network
 goes through mw.taskman.run_in_background, and the collection is written
@@ -16,17 +15,35 @@ from aqt import mw
 from aqt.operations import CollectionOp
 from aqt.qt import (QButtonGroup, QDialog, QFrame, QHBoxLayout, QLabel,
                     QLineEdit, QPushButton, QRadioButton, QScrollArea,
-                    QSizePolicy, Qt, QVBoxLayout, QWidget)
+                    QSizePolicy, QStyle, Qt, QVBoxLayout, QWidget)
 from aqt.utils import tooltip
 
 from . import dictionary
 from . import notes
 
 
-def _heading(text):
-    label = QLabel(text)
-    label.setStyleSheet("color: palette(mid); font-size: 11px;")
-    return label
+def _night():
+    try:
+        from aqt.theme import theme_manager
+        return bool(theme_manager.night_mode)
+    except Exception:
+        return False
+
+
+def _palette():
+    """Colours that read on whichever theme Anki is in.
+
+    Qt's own StyledPanel frame is nearly invisible against Anki's dark
+    theme, which is why the borders are set explicitly rather than left to
+    the style.
+    """
+    if _night():
+        return {"border": "#4a5663", "panel": "#262c34", "muted": "#9aa3ad",
+                "accent": "#ffe666", "on_accent": "#1a1a1a",
+                "accent_hover": "#ffd633"}
+    return {"border": "#c3ccd6", "panel": "#ffffff", "muted": "#6b7280",
+            "accent": "#f0c419", "on_accent": "#1a1a1a",
+            "accent_hover": "#e0b000"}
 
 
 class LookupDialog(QDialog):
@@ -37,49 +54,85 @@ class LookupDialog(QDialog):
         self.settings = settings
         self.word = word
         self.entry = None
+        self.colours = _palette()
         self._audio = None
         self._busy = False
+        self._def_rows = []
+        self._ex_rows = []
 
         self.setWindowTitle(word)
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
-        self.setMinimumWidth(460)
+        self.setMinimumWidth(480)
+        self.setStyleSheet("""
+            QScrollArea#options {
+                border: 1px solid %(border)s;
+                border-radius: 6px;
+                background: %(panel)s;
+            }
+            QLabel#heading { color: %(muted)s; }
+            QLabel#status  { color: %(muted)s; }
+            QLabel#pron    { color: %(muted)s; }
+            QLabel#word {
+                font-family: Georgia, "Times New Roman", serif;
+                font-size: 22px;
+                font-weight: 600;
+            }
+            QLabel#pos { font-style: italic; color: %(muted)s; }
+            QPushButton#add {
+                background: %(accent)s;
+                color: %(on_accent)s;
+                border: none;
+                border-radius: 4px;
+                padding: 6px 14px;
+                font-weight: 600;
+            }
+            QPushButton#add:hover    { background: %(accent_hover)s; }
+            QPushButton#add:disabled { background: %(border)s; color: %(muted)s; }
+        """ % self.colours)
 
         self.outer = QVBoxLayout(self)
+        self.outer.setSpacing(6)
         self._build_header()
         self.body = QVBoxLayout()
-        self.outer.addLayout(self.body, 1)
+        self.body.setSpacing(4)
+        self.outer.addLayout(self.body)
+        self.outer.addStretch(1)
         self._build_footer()
 
     # -------------------------------------------------------------- 版面 --
     def _build_header(self):
         row = QHBoxLayout()
         self.word_label = QLabel(self.word)
-        self.word_label.setStyleSheet(
-            "font-size: 21px; font-weight: 600;")
+        self.word_label.setObjectName("word")
         self.word_label.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse)
         row.addWidget(self.word_label, 1)
 
-        self.play_btn = QPushButton("\u25b6")
-        self.play_btn.setFixedWidth(34)
+        self.play_btn = QPushButton()
+        # A "▶" character does not render in every font Qt might pick here,
+        # and a button with an invisible label looks broken. The style's own
+        # media-play icon always draws.
+        self.play_btn.setIcon(
+            self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPlay))
+        self.play_btn.setFixedWidth(36)
         self.play_btn.setEnabled(False)
         self.play_btn.setToolTip("Play the pronunciation")
         self.play_btn.clicked.connect(self.play)
-        row.addWidget(self.play_btn, 0)
+        row.addWidget(self.play_btn, 0, Qt.AlignmentFlag.AlignTop)
         self.outer.addLayout(row)
 
         self.pron_label = QLabel("")
-        self.pron_label.setStyleSheet("color: palette(mid);")
+        self.pron_label.setObjectName("pron")
         self.outer.addWidget(self.pron_label)
 
         self.pos_label = QLabel("")
-        self.pos_label.setStyleSheet("font-style: italic;")
+        self.pos_label.setObjectName("pos")
         self.outer.addWidget(self.pos_label)
 
     def _build_footer(self):
         self.status = QLabel("Looking it up\u2026")
+        self.status.setObjectName("status")
         self.status.setWordWrap(True)
-        self.status.setStyleSheet("color: palette(mid);")
         self.outer.addWidget(self.status)
 
         row = QHBoxLayout()
@@ -88,31 +141,74 @@ class LookupDialog(QDialog):
         cancel.clicked.connect(self.reject)
         row.addWidget(cancel)
         self.add_btn = QPushButton("Add to Anki")
+        self.add_btn.setObjectName("add")
         self.add_btn.setDefault(True)
         self.add_btn.setEnabled(False)
         self.add_btn.clicked.connect(self.add)
         row.addWidget(self.add_btn)
         self.outer.addLayout(row)
 
-    def _options(self, height):
-        """A scrollable column of radio buttons."""
+    def _heading(self, text):
+        label = QLabel(text)
+        label.setObjectName("heading")
+        self.body.addWidget(label)
+
+    def _options(self, max_height):
+        """A scrollable column of choices.
+
+        Horizontal scrolling is switched off on purpose: a definition that
+        runs off the right edge behind a scrollbar is unreadable, and the
+        rows below wrap instead.
+        """
         area = QScrollArea()
+        area.setObjectName("options")
         area.setWidgetResizable(True)
-        area.setFrameShape(QFrame.Shape.StyledPanel)
-        area.setFixedHeight(height)
+        area.setFrameShape(QFrame.Shape.NoFrame)
+        area.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        area.setMaximumHeight(max_height)
         inner = QWidget()
         layout = QVBoxLayout(inner)
-        layout.setContentsMargins(6, 4, 6, 4)
-        layout.setSpacing(2)
+        layout.setContentsMargins(8, 6, 8, 6)
+        layout.setSpacing(6)
         area.setWidget(inner)
         self.body.addWidget(area)
         return layout
+
+    def _option(self, layout, group, index, text, checked=False):
+        """One choice: a radio button plus a label that wraps.
+
+        QRadioButton does not wrap its own text, so the label is separate
+        and clicking it selects the button.
+        """
+        row = QWidget()
+        box = QHBoxLayout(row)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(6)
+
+        button = QRadioButton()
+        button.setFixedWidth(20)
+        group.addButton(button, index)
+        box.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
+
+        label = QLabel(text)
+        label.setWordWrap(True)
+        label.setSizePolicy(QSizePolicy.Policy.Preferred,
+                            QSizePolicy.Policy.Minimum)
+        label.mousePressEvent = lambda _event, b=button: b.setChecked(True)
+        label.setCursor(Qt.CursorShape.PointingHandCursor)
+        box.addWidget(label, 1)
+
+        layout.addWidget(row)
+        if checked:
+            button.setChecked(True)
+        return button
 
     # ------------------------------------------------------------ 結果 --
     def set_status(self, text, bad=False):
         self.status.setText(text)
         self.status.setStyleSheet(
-            "color: %s;" % ("#c0392b" if bad else "palette(mid)"))
+            "color: %s;" % ("#e06c6c" if bad else self.colours["muted"]))
 
     def show_error(self, exc):
         if isinstance(exc, dictionary.NotFound) and exc.suggestions:
@@ -131,36 +227,21 @@ class LookupDialog(QDialog):
         self.pron_label.setText("\\ %s \\" % entry.pron if entry.pron else "")
         self.pos_label.setText(entry.pos or "")
 
-        self.body.addWidget(_heading("Definition \u2014 pick one for the card"))
-        layout = self._options(130)
+        self._heading("Definition \u2014 pick one for the card")
+        layout = self._options(170)
         self.def_group = QButtonGroup(self)
         for i, text in enumerate(entry.defs):
             plain = text.replace("<em>", "").replace("</em>", "")
-            button = QRadioButton(plain)
-            button.setToolTip(plain)
-            button.setSizePolicy(QSizePolicy.Policy.Preferred,
-                                 QSizePolicy.Policy.Minimum)
-            if i == 0:
-                button.setChecked(True)
-            self.def_group.addButton(button, i)
-            layout.addWidget(button)
+            self._option(layout, self.def_group, i, plain, checked=(i == 0))
         layout.addStretch(1)
 
-        self.body.addWidget(_heading("Example sentence \u2014 optional"))
-        layout = self._options(100)
+        self._heading("Example sentence \u2014 optional")
+        layout = self._options(150)
         self.ex_group = QButtonGroup(self)
-        none_button = QRadioButton("(no sentence)")
-        self.ex_group.addButton(none_button, -1)
-        layout.addWidget(none_button)
+        self._option(layout, self.ex_group, -1, "(no sentence)",
+                     checked=not entry.examples)
         for i, text in enumerate(entry.examples):
-            button = QRadioButton(text)
-            button.setToolTip(text)
-            if i == 0:
-                button.setChecked(True)
-            self.ex_group.addButton(button, i)
-            layout.addWidget(button)
-        if not entry.examples:
-            none_button.setChecked(True)
+            self._option(layout, self.ex_group, i, text, checked=(i == 0))
         layout.addStretch(1)
 
         row = QHBoxLayout()
@@ -172,6 +253,7 @@ class LookupDialog(QDialog):
         self.add_btn.setEnabled(True)
         self.set_status("Merriam-Webster %s" % (
             "API" if entry.source == "api" else "website (no API key set)"))
+        self.adjustSize()
 
         if entry.audio_url and self.settings.get("download_audio", True):
             self.play_btn.setEnabled(True)
@@ -250,20 +332,21 @@ class LookupDialog(QDialog):
             pron=self.entry.pron, pos=self.entry.pos, link=self.entry.link,
             sound_tag=sound_tag)
 
+    def _failed(self, message):
+        self.set_status(message, True)
+        self._busy = False
+        self.add_btn.setEnabled(True)
+
     def _store(self, future, deck_name):
         try:
             fields = future.result()
         except Exception as exc:
-            self.set_status(str(exc), True)
-            self._busy = False
-            self.add_btn.setEnabled(True)
+            self._failed(str(exc))
             return
 
         deck = mw.col.decks.by_name(deck_name)
         if deck is None:
-            self.set_status("deck %r does not exist" % deck_name, True)
-            self._busy = False
-            self.add_btn.setEnabled(True)
+            self._failed("deck %r does not exist" % deck_name)
             return
         try:
             note = notes.make_note(mw.col, deck_name,
@@ -272,9 +355,7 @@ class LookupDialog(QDialog):
                                    fields, self.settings.get(
                                        "tags", ["en", "mw-lookup"]))
         except Exception as exc:
-            self.set_status(str(exc), True)
-            self._busy = False
-            self.add_btn.setEnabled(True)
+            self._failed(str(exc))
             return
 
         word = self.entry.word
@@ -285,4 +366,6 @@ class LookupDialog(QDialog):
 
         CollectionOp(
             parent=mw, op=lambda col: col.add_note(note, deck["id"])
-        ).success(on_success).run_in_background()
+        ).success(on_success).failure(
+            lambda exc: self._failed(str(exc))
+        ).run_in_background()
