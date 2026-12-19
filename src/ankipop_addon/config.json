@@ -12,5 +12,7 @@
   "copy_timeout": 0.45,
   "max_words": 3,
   "restore_clipboard": true,
-  "listen_on_start": true
+  "listen_on_start": true,
+
+  "ui_scale": 1.0
 }

@@ -32,5 +32,11 @@
 - **`max_words`** — the longest selection still treated as a lookup.
 - **`restore_clipboard`** — put back whatever the clipboard held before.
 
+### Looks
+
+- **`ui_scale`** — size of the lookup window, 0.8 to 2.2. The `A−`/`A+`
+  buttons in that window and Ctrl+`+` / Ctrl+`-` / Ctrl+`0` write it, so you
+  normally never edit it here.
+
 Changes take effect on the next lookup; `listen_on_start` and `settle` need
 Anki restarted, or the hook toggled off and on.

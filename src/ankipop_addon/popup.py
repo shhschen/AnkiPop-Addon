@@ -1,7 +1,7 @@
 """The lookup window.
 
-Qt rather than the standalone tool's tkinter, so it inherits whatever
-interface scaling Anki is set to and there is no zoom control to build.
+Qt rather than the standalone tool's tkinter, but styled to look like it
+(see theme.py) instead of like a plain stack of widgets.
 
 Threading rule: everything in here runs on Anki's main thread. The network
 goes through mw.taskman.run_in_background, and the collection is written
@@ -13,91 +13,52 @@ import tempfile
 
 from aqt import mw
 from aqt.operations import CollectionOp
-from aqt.qt import (QButtonGroup, QDialog, QFrame, QHBoxLayout, QLabel,
-                    QLineEdit, QPushButton, QRadioButton, QScrollArea,
-                    QSizePolicy, QStyle, Qt, QVBoxLayout, QWidget)
+from aqt.qt import (QButtonGroup, QDialog, QFrame, QHBoxLayout, QKeySequence,
+                    QLabel, QLineEdit, QPushButton, QRadioButton, QScrollArea,
+                    QShortcut, QSizePolicy, QStyle, Qt, QVBoxLayout, QWidget)
 from aqt.utils import tooltip
 
-from . import dictionary
-from . import notes
-
-
-def _night():
-    try:
-        from aqt.theme import theme_manager
-        return bool(theme_manager.night_mode)
-    except Exception:
-        return False
-
-
-def _palette():
-    """Colours that read on whichever theme Anki is in.
-
-    Qt's own StyledPanel frame is nearly invisible against Anki's dark
-    theme, which is why the borders are set explicitly rather than left to
-    the style.
-    """
-    if _night():
-        return {"border": "#4a5663", "panel": "#262c34", "muted": "#9aa3ad",
-                "accent": "#ffe666", "on_accent": "#1a1a1a",
-                "accent_hover": "#ffd633"}
-    return {"border": "#c3ccd6", "panel": "#ffffff", "muted": "#6b7280",
-            "accent": "#f0c419", "on_accent": "#1a1a1a",
-            "accent_hover": "#e0b000"}
+from . import dictionary, notes, theme
 
 
 class LookupDialog(QDialog):
     """One word: what Merriam-Webster says, and a button to keep it."""
 
-    def __init__(self, parent, word, settings):
+    def __init__(self, parent, word, settings, save_settings=None):
         super().__init__(parent)
         self.settings = settings
+        self.save_settings = save_settings
         self.word = word
         self.entry = None
-        self.colours = _palette()
+        self.scale = theme.clamp(settings.get("ui_scale", 1.0))
+        self.colours = theme.palette()
         self._audio = None
         self._busy = False
-        self._def_rows = []
-        self._ex_rows = []
 
         self.setWindowTitle(word)
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
-        self.setMinimumWidth(480)
-        self.setStyleSheet("""
-            QScrollArea#options {
-                border: 1px solid %(border)s;
-                border-radius: 6px;
-                background: %(panel)s;
-            }
-            QLabel#heading { color: %(muted)s; }
-            QLabel#status  { color: %(muted)s; }
-            QLabel#pron    { color: %(muted)s; }
-            QLabel#word {
-                font-family: Georgia, "Times New Roman", serif;
-                font-size: 22px;
-                font-weight: 600;
-            }
-            QLabel#pos { font-style: italic; color: %(muted)s; }
-            QPushButton#add {
-                background: %(accent)s;
-                color: %(on_accent)s;
-                border: none;
-                border-radius: 4px;
-                padding: 6px 14px;
-                font-weight: 600;
-            }
-            QPushButton#add:hover    { background: %(accent_hover)s; }
-            QPushButton#add:disabled { background: %(border)s; color: %(muted)s; }
-        """ % self.colours)
+        self._areas = []
 
         self.outer = QVBoxLayout(self)
-        self.outer.setSpacing(6)
+        self.outer.setSpacing(self._px(6))
         self._build_header()
         self.body = QVBoxLayout()
-        self.body.setSpacing(4)
+        self.body.setSpacing(self._px(4))
         self.outer.addLayout(self.body)
         self.outer.addStretch(1)
         self._build_footer()
+        self._apply_look()
+
+        for keys, delta in ((("Ctrl+=", "Ctrl++"), theme.SCALE_STEP),
+                            (("Ctrl+-",), -theme.SCALE_STEP)):
+            for key in keys:
+                QShortcut(QKeySequence(key), self,
+                          activated=lambda d=delta: self.zoom(d))
+        QShortcut(QKeySequence("Ctrl+0"), self,
+                  activated=lambda: self.zoom(reset=True))
+
+    def _px(self, n):
+        return max(1, int(round(n * self.scale)))
 
     # -------------------------------------------------------------- 版面 --
     def _build_header(self):
@@ -114,7 +75,6 @@ class LookupDialog(QDialog):
         # media-play icon always draws.
         self.play_btn.setIcon(
             self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPlay))
-        self.play_btn.setFixedWidth(36)
         self.play_btn.setEnabled(False)
         self.play_btn.setToolTip("Play the pronunciation")
         self.play_btn.clicked.connect(self.play)
@@ -136,6 +96,23 @@ class LookupDialog(QDialog):
         self.outer.addWidget(self.status)
 
         row = QHBoxLayout()
+        minus = QPushButton("A\u2212")
+        minus.setObjectName("zoomstep")
+        minus.setToolTip("Smaller (Ctrl+-)")
+        minus.clicked.connect(lambda: self.zoom(-theme.SCALE_STEP))
+        row.addWidget(minus)
+
+        self.zoom_label = QLabel("")
+        self.zoom_label.setObjectName("zoom")
+        self.zoom_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        row.addWidget(self.zoom_label)
+
+        plus = QPushButton("A+")
+        plus.setObjectName("zoomstep")
+        plus.setToolTip("Bigger (Ctrl+=)")
+        plus.clicked.connect(lambda: self.zoom(theme.SCALE_STEP))
+        row.addWidget(plus)
+
         row.addStretch(1)
         cancel = QPushButton("Cancel")
         cancel.clicked.connect(self.reject)
@@ -153,7 +130,7 @@ class LookupDialog(QDialog):
         label.setObjectName("heading")
         self.body.addWidget(label)
 
-    def _options(self, max_height):
+    def _options(self, height_at_100):
         """A scrollable column of choices.
 
         Horizontal scrolling is switched off on purpose: a definition that
@@ -166,28 +143,30 @@ class LookupDialog(QDialog):
         area.setFrameShape(QFrame.Shape.NoFrame)
         area.setHorizontalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        area.setMaximumHeight(max_height)
+        area.setMaximumHeight(self._px(height_at_100))
         inner = QWidget()
         layout = QVBoxLayout(inner)
-        layout.setContentsMargins(8, 6, 8, 6)
-        layout.setSpacing(6)
+        layout.setContentsMargins(self._px(8), self._px(6),
+                                  self._px(8), self._px(6))
+        layout.setSpacing(self._px(6))
         area.setWidget(inner)
         self.body.addWidget(area)
+        self._areas.append((area, height_at_100))
         return layout
 
     def _option(self, layout, group, index, text, checked=False):
-        """One choice: a radio button plus a label that wraps.
+        """One choice: a radio button beside a label that wraps.
 
-        QRadioButton does not wrap its own text, so the label is separate
-        and clicking it selects the button.
+        QRadioButton does not wrap its own text, so the label is separate,
+        and clicking it selects the button so the hit area does not shrink.
         """
         row = QWidget()
         box = QHBoxLayout(row)
         box.setContentsMargins(0, 0, 0, 0)
-        box.setSpacing(6)
+        box.setSpacing(self._px(6))
 
         button = QRadioButton()
-        button.setFixedWidth(20)
+        button.setFixedWidth(self._px(20))
         group.addButton(button, index)
         box.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
 
@@ -204,20 +183,51 @@ class LookupDialog(QDialog):
             button.setChecked(True)
         return button
 
+    # ------------------------------------------------------------ 縮放 --
+    def _apply_look(self):
+        self.setStyleSheet(theme.stylesheet(self.scale))
+        self.setMinimumWidth(self._px(470))
+        self.play_btn.setFixedWidth(self._px(36))
+        for area, height in self._areas:
+            area.setMaximumHeight(self._px(height))
+        self.zoom_label.setText("%d%%" % round(self.scale * 100))
+
+    def zoom(self, delta=0.0, reset=False):
+        before = self.scale
+        self.scale = theme.clamp(1.0 if reset else self.scale + delta)
+        if self.scale == before:
+            return
+        self.settings["ui_scale"] = self.scale
+        self._apply_look()
+        self.adjustSize()
+        if self.save_settings:
+            try:
+                self.save_settings(self.settings)
+            except Exception:
+                pass            # a failed write should not break the window
+
     # ------------------------------------------------------------ 結果 --
     def set_status(self, text, bad=False):
         self.status.setText(text)
         self.status.setStyleSheet(
-            "color: %s;" % ("#e06c6c" if bad else self.colours["muted"]))
+            "color: %s;" % (self.colours["bad"] if bad
+                            else self.colours["muted"]))
 
     def show_error(self, exc):
         if isinstance(exc, dictionary.NotFound) and exc.suggestions:
             self.set_status("No entry. Did you mean: "
                             + ", ".join(exc.suggestions[:5]), True)
         elif isinstance(exc, dictionary.Throttled):
-            self.set_status(
-                "Merriam-Webster turned the request away. Without an API key "
-                "that happens after a handful of lookups.", True)
+            if (self.settings.get("mw_api_key") or "").strip():
+                self.set_status(
+                    "Merriam-Webster turned the request away. Try again in a "
+                    "moment.", True)
+            else:
+                self.set_status(
+                    "Merriam-Webster turned the request away. There is no API "
+                    "key set, so lookups parse the website, and Cloudflare "
+                    "stops that after a few. Put a free key in Tools \u203a "
+                    "AnkiPop \u203a Settings.", True)
         else:
             self.set_status(str(exc), True)
 
@@ -253,6 +263,7 @@ class LookupDialog(QDialog):
         self.add_btn.setEnabled(True)
         self.set_status("Merriam-Webster %s" % (
             "API" if entry.source == "api" else "website (no API key set)"))
+        self._apply_look()
         self.adjustSize()
 
         if entry.audio_url and self.settings.get("download_audio", True):

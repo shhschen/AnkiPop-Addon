@@ -50,6 +50,7 @@ DEFAULTS = {
     "max_words": 3,
     "restore_clipboard": True,
     "listen_on_start": True,
+    "ui_scale": 1.0,
 }
 
 
@@ -65,6 +66,13 @@ class AnkiPop:
         merged = dict(DEFAULTS)
         merged.update({k: v for k, v in stored.items() if k in DEFAULTS})
         return merged
+
+    def save(self, settings):
+        """Write changed settings back. The lookup window uses this for the
+        zoom level, so the size you pick is the size you get next time."""
+        stored = mw.addonManager.getConfig(ADDON) or {}
+        stored.update({k: v for k, v in settings.items() if k in DEFAULTS})
+        mw.addonManager.writeConfig(ADDON, stored)
 
     # -------------------------------------------------------- 生命週期 --
     def start(self):
@@ -154,7 +162,7 @@ class AnkiPop:
                 self.dialog.close()
             except Exception:
                 pass
-        dialog = LookupDialog(mw, word, settings)
+        dialog = LookupDialog(mw, word, settings, save_settings=self.save)
         self.dialog = dialog
         dialog.finished.connect(lambda _code: self._forget(dialog))
         dialog.show()
