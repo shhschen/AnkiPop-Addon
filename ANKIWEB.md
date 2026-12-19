@@ -115,6 +115,17 @@ plain Markdown does. Use a list.
 管線表格不行 —— 會變成一整行原始的 `|` 和 `---`，因為單行換行會照一般
 Markdown 的規則被併成空白。改用清單。
 
+**Images do work**, as `![alt](url)`, at their natural size — AnkiWeb
+hosts nothing itself, so the file has to live somewhere else. This listing
+points at `raw.githubusercontent.com/.../main/docs/lookup.png`: because it
+tracks the branch rather than a commit, re-cropping the screenshot and
+pushing it updates the page without touching the listing at all.
+
+**圖片可以用**，寫成 `![alt](url)`，照原尺寸顯示 —— AnkiWeb 自己不存檔案，
+所以圖得放在別的地方。這個頁面指向 `raw.githubusercontent.com/.../main/
+docs/lookup.png`：因為指的是分支不是某個 commit，之後重新裁切截圖推上去，
+頁面就跟著更新，不用再改這裡的說明。
+
 ---
 
 **Windows only.** The part that catches words uses a Windows mouse hook.
@@ -126,6 +137,8 @@ a window appears with what Merriam-Webster says about it. Pick a sense,
 optionally pick one of M-W's example sentences, press Enter, and it is a
 card. A word that is several parts of speech, like *sail*, offers a row of
 choices rather than guessing which one you meant.
+
+![The AnkiPop lookup window inside Anki: the word sail, with noun and verb buttons, the verb's definitions and example sentences, and an Add to Anki button](https://raw.githubusercontent.com/shhschen/AnkiPop-Addon/main/docs/lookup.png)
 
 No AnkiConnect needed: cards are added through Anki's own collection API,
 so **Ctrl+Z undoes one** the way it undoes anything else.
