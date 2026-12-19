@@ -53,22 +53,28 @@ rather not guess.
 了 Qt6 的列舉寫法（`Qt.WindowType.X`），Qt5 版會直接錯。實際開發與測試的版本
 是 **26.9.5** —— 23.10 是推論不是實測，不想用猜的就往上填。
 
-Leave the maximum empty: there is no known upper bound, and a `-` prefix
-would stop the add-on downloading on newer Anki for no reason.
+**The maximum is the trap here.** Adding a branch pre-fills *both* boxes
+with `2.1.1`, and those are real values, not placeholder text. Set the
+minimum to `23.10`, leave the maximum alone, and the range reads `23.10.0`
+to `2.1.1` — backwards. Save then fails with an alert saying `invalid
+version range`, which a browser that does not show pop-ups never displays,
+so it reads as nothing happening at all.
 
-最高版本留空。沒有已知的上限，加 `-` 前綴只會讓新版 Anki 莫名其妙裝不了。
+Clearing the maximum does not work either: the field normalises an empty
+value back to `2.1.0`. Type a deliberately high version instead — `99.99.99`
+is clamped to **`26.99.99`**, the top of the current Anki major, which is
+the highest the form will express. Capping downloads on newer Anki needs
+the `-` prefix the help text mentions, so a bare maximum is not a cap.
 
-**Watch the maximum field.** Adding a branch pre-fills *both* boxes with
-`2.1.1`, and those are real values, not placeholder text. Set the minimum
-to `23.10` and leave the maximum alone and you get `23.10.0` to `2.1.1` —
-a range that runs backwards. Save then fails with an alert saying
-`invalid version range`, which the built-in browser does not display, so it
-looks like nothing happened at all. Clear the maximum.
-
-**注意最高版本那一格。** 按下新增分支之後，**兩格都會預填 `2.1.1`**，而且那
-是真的值不是提示文字。把最低改成 `23.10`、最高不動的話，範圍就變成
+**最高版本那一格是陷阱。** 按下新增分支之後，**兩格都會預填 `2.1.1`**，而且
+那是真的值不是提示文字。把最低改成 `23.10`、最高不動的話，範圍就變成
 `23.10.0` 到 `2.1.1` —— 倒過來了。按 Save 會跳出 `invalid version range`，
-而內建瀏覽器不顯示彈出訊息，看起來就像什麼都沒發生。把最高那格清空。
+而不顯示彈出訊息的瀏覽器根本看不到，看起來就像什麼都沒發生。
+
+清空也沒有用：那一格會把空值正規化回 `2.1.0`。要打一個刻意很高的版本 ——
+`99.99.99` 會被夾成 **`26.99.99`**，也就是目前 Anki 主版本的上限，那是這個
+表單能表達的最大值。真的要擋住新版 Anki 下載，得用說明裡講的 `-` 前綴，所以
+不加前綴的最高版本不是硬上限。
 
 ---
 
