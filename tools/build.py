@@ -56,6 +56,9 @@ def main():
     parser.add_argument("--install", action="store_true",
                         help="copy into Anki's add-ons folder instead of "
                              "building a zip")
+    parser.add_argument("--ankiweb", action="store_true",
+                        help="build the variant for uploading to AnkiWeb, "
+                             "without manifest.json")
     args = parser.parse_args()
 
     package = json.load(open(os.path.join(SOURCE, "manifest.json"),
@@ -65,6 +68,14 @@ def main():
         raise SystemExit("no __init__.py in " + SOURCE)
     if not any(rel == "manifest.json" for _f, rel in listing):
         raise SystemExit("no manifest.json in " + SOURCE)
+
+    # AnkiWeb assigns its own package name -- the numeric add-on id -- and
+    # takes the displayed name from the listing title, so the manifest is
+    # only needed when handing the file to someone directly. Anki's own
+    # documentation asks for one under "Sharing outside AnkiWeb" and never
+    # for an upload.
+    if args.ankiweb:
+        listing = [(f, rel) for f, rel in listing if rel != "manifest.json"]
 
     if args.install:
         target = os.path.join(addons_folder(), package)
@@ -88,7 +99,8 @@ def main():
         return 0
 
     os.makedirs(DIST, exist_ok=True)
-    out = os.path.join(DIST, "AnkiPop.ankiaddon")
+    out = os.path.join(DIST, "AnkiPop-ankiweb.ankiaddon"
+                       if args.ankiweb else "AnkiPop.ankiaddon")
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
         for full, rel in listing:
             zf.write(full, rel)

@@ -1,5 +1,14 @@
 # The AnkiWeb listing ／ AnkiWeb 上架文案
 
+**Live at <https://ankiweb.net/shared/info/1431217778>** — add-on code
+`1431217778`. Edit it at
+<https://ankiweb.net/shared/upload?id=1431217778>, which loads the current
+values into the same form.
+
+**已上架：<https://ankiweb.net/shared/info/1431217778>**，附加元件代碼
+`1431217778`。要修改就開
+<https://ankiweb.net/shared/upload?id=1431217778>，同一個表單會帶出目前的值。
+
 What to put in the form at <https://ankiweb.net/shared/addons> → **Upload**.
 Kept here so an update does not mean rewriting it from memory — nothing on
 that page is stored anywhere you can diff.
@@ -61,10 +70,20 @@ version range`, which a browser that does not show pop-ups never displays,
 so it reads as nothing happening at all.
 
 Clearing the maximum does not work either: the field normalises an empty
-value back to `2.1.0`. Type a deliberately high version instead — `99.99.99`
-is clamped to **`26.99.99`**, the top of the current Anki major, which is
-the highest the form will express. Capping downloads on newer Anki needs
-the `-` prefix the help text mentions, so a bare maximum is not a cap.
+value back to `2.1.0`.
+
+**And the month has to be a real month.** Anki versions are `year.month.patch`
+— 23.10, 24.06, 26.09. Typing `99.99.99` gets you `26.99.99`, because the
+page clamps only the *year* part, and `99` is not a month. The form accepts
+it; the server does not, and answers `400` with a body of exactly
+`Bad Request` and nothing else. The Anki forums have several threads of
+people stuck on that bare 400, including one who reduced their add-on to a
+537-byte single file and still could not upload; the resolution in the end
+was "it was related to version number".
+
+**`26.12.0` works.** The listing then reads `23.10-26.12+` — the trailing
+`+` is AnkiWeb saying the final branch has no upper bound, which confirms a
+positive maximum is not a cap.
 
 **最高版本那一格是陷阱。** 按下新增分支之後，**兩格都會預填 `2.1.1`**，而且
 那是真的值不是提示文字。把最低改成 `23.10`、最高不動的話，範圍就變成
@@ -84,8 +103,17 @@ Paste everything between the rules. Markdown and basic HTML are supported.
 The listing is public and international, so the body is English with a
 short Chinese summary at the end.
 
+**No tables.** Headings, bold, links, ordered and unordered lists all
+render; a GitHub-style pipe table does not. It comes out as one line of
+raw `|` and `---`, because single newlines are folded into spaces the way
+plain Markdown does. Use a list.
+
 貼兩條分隔線之間的全部內容。支援 Markdown 和基本 HTML。這個頁面是公開而且
 面向國際的，所以主體用英文，結尾附一段中文摘要。
+
+**不支援表格。** 標題、粗體、連結、有序和無序清單都正常，但 GitHub 式的
+管線表格不行 —— 會變成一整行原始的 `|` 和 `---`，因為單行換行會照一般
+Markdown 的規則被併成空白。改用清單。
 
 ---
 
@@ -156,12 +184,10 @@ trimmed.
 
 ### Using it
 
-| | |
-| --- | --- |
-| Double-click a word, anywhere | the lookup window appears |
-| **Ctrl+Shift+P** | pause or resume catching |
-| **Ctrl+Shift+L** | type a word instead |
-| **Ctrl+** `+` / `-` / `0` | size the lookup window, 80%–220% |
+- **Double-click a word, anywhere** — the lookup window appears
+- **Ctrl+Shift+P** — pause or resume catching
+- **Ctrl+Shift+L** — type a word instead
+- **Ctrl+** `+` / `-` / `0` — size the lookup window, 80%–220%
 
 ### Source, bugs, licence
 
