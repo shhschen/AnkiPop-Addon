@@ -1,0 +1,16 @@
+{
+  "mw_api_key": "",
+  "mw_references": ["collegiate"],
+  "allow_scrape": true,
+
+  "deck": "Advanced Vocabulary",
+  "model": "MW_Word_of_the_day",
+  "tags": ["en", "mw-lookup"],
+  "download_audio": true,
+
+  "settle": 0.12,
+  "copy_timeout": 0.45,
+  "max_words": 3,
+  "restore_clipboard": true,
+  "listen_on_start": true
+}

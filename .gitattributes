@@ -1,0 +1,6 @@
+# Keep LF everywhere, so a Windows clone does not turn every file into a
+# phantom diff on another platform.
+* text=auto eol=lf
+*.png binary
+*.mp3 binary
+*.ankiaddon binary

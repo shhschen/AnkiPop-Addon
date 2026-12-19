@@ -1,0 +1,7 @@
+{
+  "package": "ankipop",
+  "name": "AnkiPop - double-click a word anywhere, get a Merriam-Webster card",
+  "homepage": "https://github.com/shhschen/AnkiPop-Addon",
+  "conflicts": [],
+  "min_point_version": 50
+}

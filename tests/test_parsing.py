@@ -1,0 +1,304 @@
+"""Tests for the parts that have no network and no Anki.
+
+    python -m unittest discover -s tests
+
+Everything here is pure data in, data out: selection filtering, M-W's curly
+markup, the audio URL rule, the sense-sequence walk, and the card fields.
+"""
+
+import os
+import sys
+import types
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "src", "ankipop_addon")
+
+# Load the add-on's modules without running its __init__.py, which imports
+# aqt and therefore only works inside Anki. Registering a stand-in package
+# with a __path__ is enough for the relative imports inside them to resolve.
+_pkg = types.ModuleType("ankipop_addon")
+_pkg.__path__ = [SRC]
+sys.modules.setdefault("ankipop_addon", _pkg)
+
+from ankipop_addon import dictionary as mw            # noqa: E402
+from ankipop_addon import notes as anki               # noqa: E402
+from ankipop_addon.catcher import clean_selection     # noqa: E402
+
+
+class TestCleanSelection(unittest.TestCase):
+    def test_plain_word(self):
+        self.assertEqual(clean_selection("perspicacious"), "perspicacious")
+
+    def test_strips_punctuation_and_space(self):
+        self.assertEqual(clean_selection("  quorum,  "), "quorum")
+        self.assertEqual(clean_selection('"gland."'), "gland")
+
+    def test_keeps_accents(self):
+        # JS \b and ASCII \w both fail on these; our own letter class must not.
+        self.assertEqual(clean_selection("\u00e9lan"), "\u00e9lan")
+        self.assertEqual(clean_selection("m\u00e9tier"), "m\u00e9tier")
+
+    def test_keeps_hyphen_and_apostrophe(self):
+        self.assertEqual(clean_selection("wabi-sabi"), "wabi-sabi")
+        self.assertEqual(clean_selection("ne'er"), "ne'er")
+
+    def test_short_phrase(self):
+        self.assertEqual(clean_selection("bon vivant"), "bon vivant")
+
+    def test_rejects_long_phrase(self):
+        self.assertIsNone(clean_selection("the quick brown fox jumps"))
+
+    def test_rejects_non_words(self):
+        for junk in ("", "   ", "3", "42", "a", "C:\\Users\\x", "foo()",
+                     "a\tb", "line one\nline two", "x" * 60, "<div>"):
+            self.assertIsNone(clean_selection(junk), junk)
+
+    def test_respects_max_words(self):
+        self.assertIsNone(clean_selection("bon vivant", max_words=1))
+
+
+class TestMarkup(unittest.TestCase):
+    def test_bold_colon(self):
+        self.assertEqual(mw.mw_text("{bc}keen of mind"), "keen of mind")
+
+    def test_italics_kept_or_dropped(self):
+        raw = "to {it}bite{/it} the bullet"
+        self.assertEqual(mw.mw_text(raw), "to <em>bite</em> the bullet")
+        self.assertEqual(mw.mw_text(raw, keep_italics=False),
+                         "to bite the bullet")
+
+    def test_link_tokens_keep_their_text(self):
+        self.assertEqual(mw.mw_text("{sx|keen||}"), "keen")
+        self.assertEqual(mw.mw_text("see {d_link|bear|bear:1}"), "see bear")
+        self.assertEqual(mw.mw_text("{dxt|rock and roll|rock and roll|}"),
+                         "rock and roll")
+
+    def test_quotes(self):
+        self.assertEqual(mw.mw_text("{ldquo}hi{rdquo}"), "\u201chi\u201d")
+
+    def test_unknown_tokens_are_dropped(self):
+        self.assertEqual(mw.mw_text("{sup}2{/sup}word {wi}x{/wi}",
+                                    keep_italics=False), "2word x")
+
+    def test_collapses_whitespace(self):
+        self.assertEqual(mw.mw_text("a   b\n c"), "a b c")
+
+    def test_drops_a_cross_reference_block(self):
+        # Keeping the words inside leaves "...affectedly see affected mournful".
+        self.assertEqual(
+            mw.mw_text("exaggeratedly or affectedly "
+                       "{dx_def}see {dxt|affected:2||}{/dx_def} mournful"),
+            "exaggeratedly or affectedly mournful")
+
+    def test_link_text_loses_the_entry_id(self):
+        self.assertEqual(mw.mw_text("compare {d_link|bear:2|bear:2}"),
+                         "compare bear")
+
+
+class TestFolding(unittest.TestCase):
+    """Merriam-Webster indexes accented headwords under plain ASCII."""
+
+    def test_deaccent(self):
+        self.assertEqual(mw.deaccent("vis-\u00e0-vis"), "vis-a-vis")
+        self.assertEqual(mw.deaccent("\u00e9lan"), "elan")
+        self.assertEqual(mw.deaccent("m\u00e9tier"), "metier")
+
+    def test_deaccent_leaves_plain_words_alone(self):
+        self.assertEqual(mw.deaccent("perspicacious"), "perspicacious")
+
+    def test_fold_ignores_case_accent_and_hyphen(self):
+        self.assertEqual(mw.fold("Vis-\u00c0-Vis"), mw.fold("vis a vis"))
+        self.assertEqual(mw.fold("kith-and-kin"), "kith and kin")
+
+
+class TestMergeDefs(unittest.TestCase):
+    """The scraper's definition assembly, which the website's nesting makes
+    more awkward than it looks."""
+
+    def test_rejoins_a_split_sense(self):
+        # What the "lugubrious" page actually produces, in two blocks.
+        self.assertEqual(
+            mw.merge_defs(["mournful especially",
+                           "exaggeratedly or affectedly mournful"]),
+            ["mournful especially : exaggeratedly or affectedly mournful"])
+
+    def test_divider_must_be_a_whole_word(self):
+        # "color" ends with the letters "or" but is not a divider.
+        self.assertEqual(mw.merge_defs(["a shade of color", "a hue"]),
+                         ["a shade of color", "a hue"])
+
+    def test_strips_cross_references(self):
+        self.assertEqual(
+            mw.merge_defs(["exaggeratedly or affectedly "
+                           "(see affected entry 2 sense 1a) mournful"]),
+            ["exaggeratedly or affectedly mournful"])
+
+    def test_strips_a_bare_sense_reference(self):
+        self.assertEqual(
+            mw.merge_defs(["mournful sense 1 especially", "dismal"]),
+            ["mournful especially : dismal"])
+
+    def test_keeps_the_word_sense_when_it_is_prose(self):
+        self.assertEqual(mw.merge_defs(["a sense of unease"]),
+                         ["a sense of unease"])
+
+    def test_strips_leading_colon_and_blanks(self):
+        self.assertEqual(mw.merge_defs([": keen", "   ", ""]), ["keen"])
+
+    def test_deduplicates(self):
+        self.assertEqual(mw.merge_defs(["keen", "keen"]), ["keen"])
+
+
+class TestAudioUrl(unittest.TestCase):
+    """The four cases in M-W's own documentation for the prs subdirectory."""
+
+    def test_first_letter(self):
+        self.assertEqual(
+            mw.audio_url_from_token("pajama02"),
+            "https://media.merriam-webster.com/audio/prons/en/us/mp3/p/"
+            "pajama02.mp3")
+
+    def test_number_prefix(self):
+        self.assertEqual(
+            mw.audio_url_from_token("3d000001"),
+            "https://media.merriam-webster.com/audio/prons/en/us/mp3/number/"
+            "3d000001.mp3")
+
+    def test_bix_prefix(self):
+        self.assertTrue(
+            mw.audio_url_from_token("bixschw").endswith("/bix/bixschw.mp3"))
+
+    def test_gg_prefix(self):
+        self.assertTrue(
+            mw.audio_url_from_token("ggtest1").endswith("/gg/ggtest1.mp3"))
+
+    def test_punctuation_prefix(self):
+        self.assertTrue(
+            mw.audio_url_from_token("_word").endswith("/number/_word.mp3"))
+
+    def test_empty(self):
+        self.assertIsNone(mw.audio_url_from_token(""))
+        self.assertIsNone(mw.audio_url_from_token(None))
+
+
+SAMPLE = {
+    "meta": {"id": "perspicacious", "stems": ["perspicacious"]},
+    "hwi": {
+        "hw": "per*spi*ca*cious",
+        "prs": [{"mw": "\u02ccp\u0259r-sp\u0259-\u02c8k\u0101-sh\u0259s",
+                 "sound": {"audio": "perspi01", "ref": "c", "stat": "1"}}],
+    },
+    "fl": "adjective",
+    "def": [{"sseq": [[["sense", {
+        "dt": [["text", "{bc}of acute mental vision or discernment {bc}"
+                        "{sx|keen||}"],
+               ["vis", [{"t": "a {wi}perspicacious{/wi} observer of politics"},
+                        {"t": "her {wi}perspicacious{/wi} grandmother"}]]]
+    }]]]}],
+    "shortdef": ["of acute mental vision or discernment : keen"],
+}
+
+
+class TestApiEntry(unittest.TestCase):
+    def setUp(self):
+        self.entry = mw._entry_from_api(SAMPLE, "perspicacious")
+
+    def test_headword_loses_syllable_dots(self):
+        self.assertEqual(self.entry.word, "perspicacious")
+
+    def test_part_of_speech_and_pron(self):
+        self.assertEqual(self.entry.pos, "adjective")
+        self.assertTrue(self.entry.pron.startswith("\u02cc"))
+
+    def test_audio(self):
+        self.assertTrue(self.entry.audio_url.endswith("/p/perspi01.mp3"))
+
+    def test_shortdef_first_and_deduplicated(self):
+        self.assertEqual(self.entry.defs[0],
+                         "of acute mental vision or discernment : keen")
+        self.assertEqual(len(self.entry.defs), 1,
+                         "shortdef and the sense text say the same thing")
+
+    def test_examples_are_plain_text(self):
+        self.assertEqual(self.entry.examples,
+                         ["a perspicacious observer of politics",
+                          "her perspicacious grandmother"])
+        for sentence in self.entry.examples:
+            self.assertNotIn("<", sentence)
+
+    def test_dro_phrase(self):
+        raw = {"hwi": {"hw": "bite"}, "dros": [{
+            "drp": "bite the bullet",
+            "def": [{"sseq": [[["sense", {"dt": [
+                ["text", "{bc}to accept something difficult"]]}]]]}],
+        }]}
+        entry = mw._dro_entry(raw, "bite the bullet")
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry.word, "bite the bullet")
+        self.assertEqual(entry.defs, ["to accept something difficult"])
+        self.assertIsNone(mw._dro_entry(raw, "chew the fat"))
+
+
+class TestFields(unittest.TestCase):
+    def setUp(self):
+        self.fields = anki.build_fields(
+            word="perspicacious",
+            definition="of acute mental vision or discernment : keen",
+            context="a perspicacious observer of politics",
+            pron="per-spuh-KAY-shuhs",
+            pos="adjective",
+            link="https://www.merriam-webster.com/dictionary/perspicacious",
+            sound_tag="[sound:mw_perspicacious.mp3]",
+        )
+
+    def test_has_every_field_of_the_note_type(self):
+        self.assertEqual(
+            set(self.fields),
+            {"Key", "Word", "Context", "FrontContext", "Back", "BackDefOnly",
+             "Reverse", "VocabAudio", "Context Audio"})
+
+    def test_key_matches_the_wotd_convention(self):
+        self.assertEqual(self.fields["Key"], "perspicacious_en_english")
+
+    def test_front_has_the_word_but_not_the_sentence(self):
+        front = self.fields["FrontContext"]
+        self.assertIn('class="target-word">perspicacious<', front)
+        self.assertNotIn("observer", front,
+                         "the example sentence must not leak to the front")
+
+    def test_context_stays_plain(self):
+        # Anki's phrase search breaks on any inline tag between the words.
+        self.assertEqual(self.fields["Context"],
+                         "a perspicacious observer of politics")
+        self.assertNotIn("<", self.fields["Context"])
+
+    def test_back_carries_pron_pos_and_footer(self):
+        back = self.fields["Back"]
+        self.assertIn("per-spuh-KAY-shuhs", back)
+        self.assertIn("adjective", back)
+        self.assertIn("lookup-footer-brand", back)
+        self.assertIn("audio-button-anki", back)
+
+    def test_reverse_card_hides_the_word(self):
+        # The word does appear in BackDefOnly -- inside the footer's href,
+        # exactly as it does on the Word-of-the-Day cards. What must not be
+        # there is anything the reader can see: the headword element and
+        # the pronunciation would both give the answer away.
+        back = self.fields["BackDefOnly"]
+        self.assertNotIn('class="lookup-word"', back)
+        self.assertNotIn("per-spuh-KAY-shuhs", back)
+        visible = back.replace(
+            'href="https://www.merriam-webster.com/dictionary/perspicacious"',
+            "")
+        self.assertNotIn(">perspicacious<", visible)
+
+    def test_html_is_escaped(self):
+        nasty = anki.build_fields(word="a<b>c", definition="x",
+                                  pron='q"r', pos="<i>")
+        self.assertNotIn("<b>", nasty["FrontContext"])
+        self.assertIn("&lt;b&gt;", nasty["FrontContext"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -1,0 +1,201 @@
+# AnkiPop for Anki
+
+> Double-click any word on screen, read what Merriam-Webster says, press
+> Enter to file it in Anki — without leaving Anki, and without AnkiConnect.
+>
+> 看到不認識的字，雙擊它，看完 Merriam-Webster 怎麼說，按 Enter 就進 Anki ——
+> 不必離開 Anki，也不必裝 AnkiConnect。
+
+An Anki add-on. Windows only, for the part that catches words; everything
+else works anywhere.
+
+Anki 的附加元件。抓字那部分只能在 Windows 上跑，其餘功能不限平台。
+
+This is the add-on form of [AnkiPop](https://github.com/shhschen/AnkiPop),
+which is a standalone program that drives Anki through AnkiConnect. Same
+lookups, same cards — see [Which one should I use?](#which-one--該用哪一個)
+
+這是 [AnkiPop](https://github.com/shhschen/AnkiPop) 的附加元件版本；那一個是
+獨立程式，透過 AnkiConnect 操作 Anki。查詢和卡片完全一樣 ——
+見[該用哪一個](#which-one--該用哪一個)。
+
+---
+
+## Install ／ 安裝
+
+Not on AnkiWeb yet. Build the package and drag it onto Anki:
+
+還沒上 AnkiWeb。自己打包，然後把檔案拖進 Anki：
+
+```
+python tools/build.py
+```
+
+That writes `dist/AnkiPop.ankiaddon`. Or, while working on it, skip the zip
+entirely:
+
+這會產生 `dist/AnkiPop.ankiaddon`。開發時可以跳過打包直接裝：
+
+```
+python tools/build.py --install
+```
+
+which copies the add-on into Anki's add-ons folder — restart Anki to pick it
+up. It keeps your `meta.json`, so your settings survive a reinstall.
+
+這會把附加元件複製進 Anki 的附加元件資料夾，重開 Anki 就生效。它會保留
+`meta.json`，所以重裝不會清掉你的設定。
+
+Then **Tools › AnkiPop › Settings** and paste a free
+[Merriam-Webster API key](https://dictionaryapi.com/register/index)
+(ask for the **Collegiate Dictionary with Audio**). Without one the add-on
+parses the website, which works until Cloudflare starts refusing — a handful
+of lookups.
+
+然後開 **工具 › AnkiPop › Settings**，貼上免費的
+[Merriam-Webster API key](https://dictionaryapi.com/register/index)（要
+**Collegiate Dictionary with Audio**）。沒有的話會改去解析網頁，查幾個字之後
+就會被 Cloudflare 擋下來。
+
+You also need a note type with the right fields. **Tools › AnkiPop › Check
+setup** tells you whether yours has them; one that does is
+[here](https://github.com/shhschen/AnkiPop/tree/main/notetype).
+
+你還需要一個欄位對得上的筆記類型。**工具 › AnkiPop › Check setup** 會告訴你
+現在這個行不行；
+[這裡](https://github.com/shhschen/AnkiPop/tree/main/notetype)有一個現成的。
+
+---
+
+## Use ／ 用法
+
+| | |
+| --- | --- |
+| Double-click a word, anywhere ／ 在任何地方雙擊一個字 | the lookup window appears ／ 跳出查詢視窗 |
+| **Ctrl+Shift+P** | pause or resume catching ／ 暫停或恢復抓字 |
+| **Ctrl+Shift+L** | type a word instead ／ 改用打字查 |
+
+In the lookup window: pick a sense, optionally pick an example sentence or
+type your own, Enter to add, Esc to close. Adding goes through Anki's own
+undo, so Ctrl+Z works.
+
+查詢視窗裡：選一個義項，要的話再選一句例句或自己打一句，Enter 加入，Esc 關閉。
+加入走的是 Anki 自己的復原機制，所以 Ctrl+Z 有效。
+
+---
+
+## The mouse hook ／ 關於滑鼠鉤子
+
+Windows has no API for "what is selected right now", and nothing like X11's
+PRIMARY selection. So, like every scan-popup dictionary on Windows: a
+low-level mouse hook (`WH_MOUSE_LL`) notices the double-click, Ctrl+C is
+synthesised to the focused window, the clipboard is read, and whatever it
+held before is put back.
+
+Windows 沒有「現在選起來的是什麼」這種 API，也沒有 X11 那種 PRIMARY selection。
+所以和 Windows 上每一個劃詞取詞字典一樣：用低階滑鼠鉤子（`WH_MOUSE_LL`）發現
+雙擊，模擬 Ctrl+C 送給當前視窗，讀剪貼簿，然後把剪貼簿還原。
+
+**In this version that hook lives inside Anki's own process**, which is worth
+knowing. The standalone tool is a separate program, so a fault in its hook
+can only take down the tool; here there is no such separation. Anki ships an
+embedded interpreter and no `python.exe`, so there is nothing to launch a
+helper process with.
+
+**這一版的鉤子是跑在 Anki 自己的行程裡的**，這點你該知道。獨立版是另一支程式，
+鉤子出事頂多那支程式掛掉；這裡沒有這層隔離。Anki 內嵌直譯器，沒有附
+`python.exe`，所以沒有東西可以拿來啟動輔助行程。
+
+What that thread is allowed to do is kept small on purpose. The hook
+callback compares two timestamps and two coordinates and puts a tuple on a
+queue — no I/O, no Qt, no allocation to speak of. Windows silently removes a
+low-level hook whose callback overruns `LowLevelHooksTimeout`, so a slow
+callback would not crash anything, it would quietly stop working; the
+callback is short so that does not happen. Ctrl+C, the clipboard and the
+network all run on other threads. The collection is only ever touched from
+Anki's main thread.
+
+那個執行緒被允許做的事刻意壓到最小。鉤子回呼只比較兩個時間戳和兩組座標，然後把
+一個 tuple 丟進佇列 —— 不做 I/O、不碰 Qt、幾乎不配置記憶體。回呼超過
+`LowLevelHooksTimeout` 的話 Windows 會默默移除那個鉤子，也就是說慢的回呼不會讓
+任何東西崩潰，只會悄悄失效；回呼寫得短就是為了不走到那一步。Ctrl+C、剪貼簿和
+網路全都在別的執行緒。collection 只會從 Anki 的主執行緒碰。
+
+**If you would rather not have a global mouse hook in the process that holds
+your collection**, set `listen_on_start` to `false` in the settings. Tools ›
+AnkiPop › Look up a word still works, and so does everything else.
+
+**如果你不想讓全域滑鼠鉤子待在放你學習資料的那個行程裡**，把設定裡的
+`listen_on_start` 改成 `false`。手動查詢和其他功能都還在。
+
+Two things keep the capture from being obnoxious: Windows' clipboard
+**sequence number** says whether Ctrl+C actually produced anything, so
+double-clicking a desktop icon or a toolbar button stays silent; and the
+selection has to look like a word — letters, up to three of them, no
+newlines, no brackets or slashes, so `foo()` in an editor is rejected rather
+than quietly trimmed to `foo`.
+
+有兩個設計讓抓字不會煩人：剪貼簿的**序號**會說明 Ctrl+C 到底有沒有抓到東西，
+所以雙擊桌面圖示或工具列按鈕不會有反應；而且選到的東西要像一個字才查 ——
+只能是字母、最多三個詞、不能有換行括號斜線，所以編輯器裡的 `foo()` 會被整個
+退掉，而不是默默修成 `foo`。
+
+---
+
+## Which one? ／ 該用哪一個
+
+| | [AnkiPop](https://github.com/shhschen/AnkiPop) | this add-on ／ 這個附加元件 |
+| --- | --- | --- |
+| Install ／ 安裝 | Python, clone, AnkiConnect, edit a config file | one add-on ／ 一個附加元件 |
+| Needs AnkiConnect ／ 需要 AnkiConnect | yes ／ 要 | no ／ 不用 |
+| The hook runs ／ 鉤子跑在 | in its own process ／ 自己的行程 | in Anki's ／ Anki 的行程 |
+| Interface ／ 介面 | tkinter, with its own zoom ／ 自帶縮放 | Qt, follows Anki's scaling ／ 跟著 Anki 縮放 |
+| Undo ／ 復原 | no ／ 沒有 | Anki's own ／ Anki 自己的 |
+| Anki must be open ／ Anki 要開著 | yes, for AnkiConnect ／ 要，AnkiConnect 需要 | yes, obviously ／ 當然要 |
+
+The add-on is the better experience; the standalone keeps the hook away from
+your collection. Neither does anything the other cannot.
+
+附加元件體驗比較好；獨立版的好處是鉤子離你的學習資料遠一點。兩邊功能一樣。
+
+---
+
+## Development ／ 開發
+
+```
+python -m unittest discover -s tests
+```
+
+Those cover the parts that touch neither Anki nor the network: selection
+filtering, Merriam-Webster's curly markup, the audio URL rule, the
+sense-sequence walk and the card fields. They load the add-on's modules
+without running its `__init__.py`, which imports `aqt` and therefore only
+works inside Anki.
+
+測的是既不碰 Anki 也不碰網路的部分：選取過濾、Merriam-Webster 的大括號標記、
+音檔網址規則、義項樹走訪，還有卡片欄位。測試會繞過 `__init__.py` 直接載入模組
+—— 那個檔案會 import `aqt`，只有在 Anki 裡才跑得動。
+
+Three modules are copied from the standalone tool rather than imported,
+because an add-on has to ship as one folder. [SYNC.md](SYNC.md) says which,
+and what to do when one of them changes.
+
+有三個模組是從獨立版複製進來而不是 import 的，因為附加元件必須是一個自足的
+資料夾。[SYNC.md](SYNC.md) 寫了是哪幾個、以及其中一個改了要怎麼同步。
+
+---
+
+## Licence ／ 授權
+
+MIT — see [LICENSE](LICENSE).
+
+MIT —— 見 [LICENSE](LICENSE)。
+
+Definitions, example sentences and pronunciation audio are Merriam-Webster's
+and are fetched at lookup time; none of it is redistributed here. Using the
+Developer API means agreeing to
+[their terms](https://dictionaryapi.com/info/terms-of-service).
+
+釋義、例句和發音音檔都是 Merriam-Webster 的，查的時候才去抓，這個專案裡沒有
+重新散布任何一份。用 Developer API 就等於同意
+[他們的條款](https://dictionaryapi.com/info/terms-of-service)。
