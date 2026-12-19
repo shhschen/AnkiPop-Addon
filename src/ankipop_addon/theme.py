@@ -135,4 +135,15 @@ def stylesheet(scale=1.0):
             padding: %(pad)spx;
             min-width: %(pad_wide)spx;
         }
+        QPushButton#pos {
+            background: %(panel)s;
+            color: %(muted)s;
+            font-size: %(small_px)spx;
+        }
+        QPushButton#pos:checked {
+            background: %(accent)s;
+            color: %(on_accent)s;
+            border-color: %(accent)s;
+            font-weight: 600;
+        }
     """ % colours

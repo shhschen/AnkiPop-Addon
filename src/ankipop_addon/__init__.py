@@ -172,11 +172,11 @@ class AnkiPop:
 
         def done(future):
             try:
-                entry = future.result()
+                entries = future.result()
             except Exception as exc:
                 dialog.show_error(exc)
                 return
-            dialog.show_entry(entry)
+            dialog.show_entries(entries)
 
         mw.taskman.run_in_background(work, done)
 

@@ -240,6 +240,58 @@ class TestApiEntry(unittest.TestCase):
         self.assertIsNone(mw._dro_entry(raw, "chew the fat"))
 
 
+TWO_POS = [
+    {"meta": {"id": "sail:1", "stems": ["sail"]},
+     "hwi": {"hw": "sail",
+             "prs": [{"mw": "\u02c8s\u0101l",
+                      "sound": {"audio": "sail0001"}}]},
+     "fl": "noun", "hom": 1,
+     "shortdef": ["an extent of fabric by means of which wind propels a ship"]},
+    # The verb carries no prs at all: homographs share a pronunciation and
+    # Merriam-Webster prints it once, on the first.
+    {"meta": {"id": "sail:2", "stems": ["sail", "sailed"]},
+     "hwi": {"hw": "sail"}, "fl": "verb", "hom": 2,
+     "shortdef": ["to travel on water in a ship"]},
+    # A phrase with a headword of its own -- not a sense of "sail".
+    {"meta": {"id": "set sail", "stems": ["set sail"]},
+     "hwi": {"hw": "set sail"}, "fl": "phrase",
+     "shortdef": ["to begin a voyage"]},
+]
+
+
+class TestHomographs(unittest.TestCase):
+    """A word can be more than one part of speech, and the caller has to be
+    able to choose: returning only the first decides for them."""
+
+    def setUp(self):
+        self._raw = mw._raw_api
+        mw._raw_api = lambda *a, **k: TWO_POS
+
+    def tearDown(self):
+        mw._raw_api = self._raw
+
+    def test_every_part_of_speech_comes_back(self):
+        entries = mw.lookup_api("sail", "key")
+        self.assertEqual([e.pos for e in entries], ["noun", "verb"])
+
+    def test_phrases_with_their_own_headword_are_left_out(self):
+        for entry in mw.lookup_api("sail", "key"):
+            self.assertEqual(entry.word, "sail")
+
+    def test_pronunciation_carries_to_the_later_homographs(self):
+        noun, verb = mw.lookup_api("sail", "key")
+        self.assertTrue(noun.pron)
+        self.assertEqual(verb.pron, noun.pron)
+        self.assertEqual(verb.audio_url, noun.audio_url)
+        self.assertTrue(verb.audio_url.endswith("/s/sail0001.mp3"))
+
+    def test_single_entry_still_returns_a_list_of_one(self):
+        mw._raw_api = lambda *a, **k: [TWO_POS[0]]
+        entries = mw.lookup_api("sail", "key")
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0].pos, "noun")
+
+
 class TestFields(unittest.TestCase):
     def setUp(self):
         self.fields = anki.build_fields(

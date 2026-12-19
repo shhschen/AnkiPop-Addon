@@ -21,6 +21,19 @@ from aqt.utils import tooltip
 from . import dictionary, notes, theme
 
 
+def _pos_label(entries, index):
+    """Text for one of the part-of-speech buttons.
+
+    Numbered when the same part of speech turns up more than once, which
+    Merriam-Webster does for some words, so two buttons do not read alike.
+    """
+    pos = entries[index].pos or "\u2014"
+    same = [i for i, e in enumerate(entries) if (e.pos or "\u2014") == pos]
+    if len(same) > 1:
+        return "%s %d" % (pos, same.index(index) + 1)
+    return pos
+
+
 class LookupDialog(QDialog):
     """One word: what Merriam-Webster says, and a button to keep it."""
 
@@ -30,6 +43,8 @@ class LookupDialog(QDialog):
         self.save_settings = save_settings
         self.word = word
         self.entry = None
+        self.entries = []
+        self.pos_buttons = []
         self.scale = theme.clamp(settings.get("ui_scale", 1.0))
         self.colours = theme.palette()
         self._audio = None
@@ -88,6 +103,14 @@ class LookupDialog(QDialog):
         self.pos_label = QLabel("")
         self.pos_label.setObjectName("pos")
         self.outer.addWidget(self.pos_label)
+
+        # A word with more than one part of speech -- "sail" is a noun and a
+        # verb -- gets a row of choices here. With only one, the row stays
+        # empty and the layout is what it always was.
+        self.pos_row = QHBoxLayout()
+        self.pos_row.setSpacing(4)
+        self.pos_row.addStretch(1)
+        self.outer.addLayout(self.pos_row)
 
     def _build_footer(self):
         self.status = QLabel("Looking it up\u2026")
@@ -231,11 +254,60 @@ class LookupDialog(QDialog):
         else:
             self.set_status(str(exc), True)
 
-    def show_entry(self, entry):
+    def show_entries(self, entries):
+        """Merriam-Webster gives one entry per part of speech; show them all.
+
+        Returning only the first would decide for the reader which half of
+        a word like "sail" they meant.
+        """
+        self.entries = entries
+        self.word_label.setText(entries[0].word)
+
+        for button in self.pos_buttons:
+            self.pos_row.removeWidget(button)
+            button.deleteLater()
+        self.pos_buttons = []
+        if len(entries) > 1:
+            group = QButtonGroup(self)
+            group.setExclusive(True)
+            for i, _entry in enumerate(entries):
+                button = QPushButton(_pos_label(entries, i))
+                button.setObjectName("pos")
+                button.setCheckable(True)
+                group.addButton(button, i)
+                button.clicked.connect(lambda _c=False, i=i: self._render(i))
+                self.pos_row.insertWidget(i, button)
+                self.pos_buttons.append(button)
+            self.pos_group = group
+        self._render(0)
+
+    def _clear(self, layout):
+        while layout.count():
+            item = layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.setParent(None)
+                widget.deleteLater()
+            elif item.layout() is not None:
+                self._clear(item.layout())
+
+    def _render(self, index):
+        entry = self.entries[index]
         self.entry = entry
-        self.word_label.setText(entry.word)
         self.pron_label.setText("\\ %s \\" % entry.pron if entry.pron else "")
-        self.pos_label.setText(entry.pos or "")
+        # With the row of buttons up, the part of speech is already on one
+        # of them; printing it again just repeats itself.
+        self.pos_label.setText("" if self.pos_buttons else (entry.pos or ""))
+        for i, button in enumerate(self.pos_buttons):
+            button.setChecked(i == index)
+
+        # Switching part of speech rebuilds the lists. Anything picked
+        # before belonged to the other entry, and keeping it would be a way
+        # to add the wrong card.
+        self._clear(self.body)
+        self._areas = []
+        self._audio = None
+        self.play_btn.setEnabled(False)
 
         self._heading("Definition \u2014 pick one for the card")
         layout = self._options(170)

@@ -403,22 +403,41 @@ def lookup_api(word, key, reference="collegiate", timeout=20):
             if any(fold(s) == target for s in stems):
                 fallback.append(raw)
 
+    # Every entry whose headword really is this word, not just the first.
+    # "sail" has two -- a noun and a verb -- and returning only the noun
+    # quietly decided for the user which half of the word they meant. The
+    # phrases the API also sends back ("set sail", "solar sail") have
+    # headwords of their own and are not senses of this word, so they are
+    # already excluded above.
+    found = []
     for raw in exact + fallback:
         entry = _entry_from_api(raw, word)
         if entry.defs:
-            return entry
+            found.append(entry)
+    if found:
+        # Homographs share a pronunciation, and M-W only prints it on the
+        # first: sail:2 (the verb) carries no prs at all. Without this the
+        # verb card would come out with no audio and no respelling even
+        # though the word is pronounced exactly like the noun.
+        for entry in found[1:]:
+            if not entry.pron:
+                entry.pron = found[0].pron
+            if not entry.audio_url:
+                entry.audio_url = found[0].audio_url
+        return found
+
     # Nothing matched the headword: maybe it is a run-on phrase.
     for raw in data:
         if isinstance(raw, dict):
             dro = _dro_entry(raw, word)
             if dro:
-                return dro
+                return [dro]
     # An inflected form that only showed up via stems, with no usable sense.
     for raw in data:
         if isinstance(raw, dict):
             entry = _entry_from_api(raw, word)
             if entry.defs:
-                return entry
+                return [entry]
     raise NotFound(word)
 
 
@@ -512,18 +531,10 @@ def _scrape_examples(tail, headword):
     return out
 
 
-def lookup_scrape(word, timeout=25):
-    page = fetch(PAGE_ROOT + urllib.parse.quote(word),
-                 timeout=timeout).decode("utf-8", "replace")
-
-    head = re.search(r'<h1 class="hword">(.*?)</h1>', page, re.S)
-    if not head:
-        raise NotFound(word)
-    headword = _plain(head.group(1))
-    tail = page[head.end():]
-
+def _scrape_entry(tail, headword, word):
+    """One homograph's worth of the page -> an Entry."""
     pos = ""
-    m = re.search(r'<h2 class="parts-of-speech[^"]*">(.*?)</h2>', page, re.S)
+    m = re.search(r'<h2 class="parts-of-speech[^"]*">(.*?)</h2>', tail, re.S)
     if m:
         pos = re.sub(r"\s*\(.*?\)\s*$", "", _plain(m.group(1))).strip()
 
@@ -558,16 +569,64 @@ def lookup_scrape(word, timeout=25):
     defs = merge_defs(raw_defs)
 
     if not defs:
-        raise NotFound(word)
+        return None
     return Entry(word=headword, pron=pron, pos=pos, defs=defs[:8],
                  examples=_scrape_examples(tail, headword)[:6],
                  audio_url=audio,
                  link=PAGE_ROOT + urllib.parse.quote(word), source="scrape")
 
 
+def lookup_scrape(word, timeout=25):
+    """All of a word's entries from the website, one per part of speech.
+
+    The page marks each homograph with id="dictionary-entry-N" -- "sail"
+    has two, a noun and a verb -- so split on those rather than parsing the
+    whole page as one entry and silently keeping only the first sense.
+    """
+    page = fetch(PAGE_ROOT + urllib.parse.quote(word),
+                 timeout=timeout).decode("utf-8", "replace")
+
+    head = re.search(r'<h1 class="hword">(.*?)</h1>', page, re.S)
+    if not head:
+        raise NotFound(word)
+    headword = _plain(head.group(1))
+
+    starts = [m.start() for m in
+              re.finditer(r'id="dictionary-entry-\d+"', page)]
+    if not starts:
+        starts = [head.end()]
+    blocks = [page[a:b] for a, b in zip(starts, starts[1:] + [len(page)])]
+
+    found = []
+    for block in blocks:
+        entry = _scrape_entry(block, headword, word)
+        if entry:
+            found.append(entry)
+    if not found:
+        # Some pages put the senses outside those divs; try the whole page
+        # rather than reporting a word that plainly exists as missing.
+        entry = _scrape_entry(page[head.end():], headword, word)
+        if entry:
+            found.append(entry)
+    if not found:
+        raise NotFound(word)
+    # Same as the API path: the page prints the pronunciation once, on the
+    # first homograph, because they all share it.
+    for entry in found[1:]:
+        if not entry.pron:
+            entry.pron = found[0].pron
+        if not entry.audio_url:
+            entry.audio_url = found[0].audio_url
+    return found
+
+
 # ------------------------------------------------------------------ facade --
 def lookup(word, settings):
     """Look `word` up using whichever backend the settings allow.
+
+    Returns a **list** of entries, one per part of speech, most likely
+    first -- "sail" comes back as a noun and a verb. Returning only the
+    first would decide for the reader which half of the word they meant.
 
     `settings` is the dict from config.py. With an API key present the API
     is tried first and scraping only covers a hard failure; with no key we
