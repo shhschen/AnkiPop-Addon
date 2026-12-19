@@ -58,6 +58,18 @@ would stop the add-on downloading on newer Anki for no reason.
 
 最高版本留空。沒有已知的上限，加 `-` 前綴只會讓新版 Anki 莫名其妙裝不了。
 
+**Watch the maximum field.** Adding a branch pre-fills *both* boxes with
+`2.1.1`, and those are real values, not placeholder text. Set the minimum
+to `23.10` and leave the maximum alone and you get `23.10.0` to `2.1.1` —
+a range that runs backwards. Save then fails with an alert saying
+`invalid version range`, which the built-in browser does not display, so it
+looks like nothing happened at all. Clear the maximum.
+
+**注意最高版本那一格。** 按下新增分支之後，**兩格都會預填 `2.1.1`**，而且那
+是真的值不是提示文字。把最低改成 `23.10`、最高不動的話，範圍就變成
+`23.10.0` 到 `2.1.1` —— 倒過來了。按 Save 會跳出 `invalid version range`，
+而內建瀏覽器不顯示彈出訊息，看起來就像什麼都沒發生。把最高那格清空。
+
 ---
 
 ## Description ／ 說明
