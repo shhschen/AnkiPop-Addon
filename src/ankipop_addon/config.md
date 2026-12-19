@@ -22,9 +22,11 @@
 ### Catching words
 
 - **`listen_on_start`** — install and arm the mouse hook when Anki opens.
-  **Set this to `false` if you would rather not have a global mouse hook in
-  the process that holds your collection.** Tools › AnkiPop › Look up a word
-  still works, and so does everything else.
+  Setting it to `false` leaves you Tools › AnkiPop › Look up a word, and not
+  much else: catching double-clicks is what this add-on is for. If a global
+  mouse hook inside Anki is not something you want, the
+  [standalone version](https://github.com/shhschen/AnkiPop) does the same
+  job from its own process.
 - **`settle`** — seconds to wait after the double-click before sending
   Ctrl+C. Raise it if a slow application keeps missing the selection.
 - **`copy_timeout`** — how long to wait for the clipboard to change before

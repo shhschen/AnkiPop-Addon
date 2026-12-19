@@ -21,9 +21,11 @@ callback is short so that does not happen. Ctrl+C, the clipboard and the
 network all run on other threads, and every one of them is wrapped. Nothing
 touches the collection except through Anki's own main thread.
 
-If you would rather not have a global mouse hook in the process that holds
-your collection, turn `listen_on_start` off and use Tools > AnkiPop > Look
-up a word. Every other part still works.
+`listen_on_start` stops the hook being armed, but be clear about what that
+leaves: catching double-clicks is the point of this add-on, and without it
+you have a manual lookup box. Someone who does not want a global mouse hook
+inside Anki wants the standalone AnkiPop, which does the same job from its
+own process.
 """
 
 from aqt import gui_hooks, mw

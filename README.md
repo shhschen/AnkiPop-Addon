@@ -125,12 +125,19 @@ Anki's main thread.
 任何東西崩潰，只會悄悄失效；回呼寫得短就是為了不走到那一步。Ctrl+C、剪貼簿和
 網路全都在別的執行緒。collection 只會從 Anki 的主執行緒碰。
 
-**If you would rather not have a global mouse hook in the process that holds
-your collection**, set `listen_on_start` to `false` in the settings. Tools ›
-AnkiPop › Look up a word still works, and so does everything else.
+There is a `listen_on_start` setting that stops the hook being armed, but be
+clear about what it leaves: catching double-clicks *is* the point of this
+add-on, and without it you have a manual lookup box. **If a global mouse
+hook inside Anki is not something you want, the honest answer is not to
+switch it off here but to use the
+[standalone version](https://github.com/shhschen/AnkiPop)**, which does the
+same job from its own process, where a fault cannot reach your collection.
 
-**如果你不想讓全域滑鼠鉤子待在放你學習資料的那個行程裡**，把設定裡的
-`listen_on_start` 改成 `false`。手動查詢和其他功能都還在。
+設定裡的 `listen_on_start` 可以不啟用鉤子，但要講清楚那剩下什麼：**抓雙擊
+就是這個附加元件存在的理由**，關掉之後只剩一個手動查詢框。**不能接受 Anki
+裡面有全域滑鼠鉤子的話，誠實的答案不是把它關掉，而是改用
+[獨立版](https://github.com/shhschen/AnkiPop)** —— 它在自己的行程裡做同樣的
+事，出問題碰不到你的學習資料。
 
 Two things keep the capture from being obnoxious: Windows' clipboard
 **sequence number** says whether Ctrl+C actually produced anything, so

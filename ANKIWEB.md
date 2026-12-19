@@ -1,9 +1,13 @@
-# The AnkiWeb listing
+# The AnkiWeb listing ／ AnkiWeb 上架文案
 
 What to put in the form at <https://ankiweb.net/shared/addons> → **Upload**.
-Kept here so an update does not mean rewriting it from memory.
+Kept here so an update does not mean rewriting it from memory — nothing on
+that page is stored anywhere you can diff.
 
-Build the file to upload first:
+<https://ankiweb.net/shared/addons> 的 **Upload** 表單要填的東西。放在這裡是
+因為那個頁面上的內容沒有任何地方可以 diff，下次更新才不必憑記憶重寫。
+
+Build the file to upload first ／ 先打包要上傳的檔案：
 
 ```
 python tools/build.py
@@ -12,45 +16,63 @@ python tools/build.py
 That writes `dist/AnkiPop.ankiaddon`. Its contents sit at the zip root with
 no wrapping folder and no `__pycache__`, which is what AnkiWeb requires.
 
+這會產生 `dist/AnkiPop.ankiaddon`。內容在 zip 的根目錄、沒有外層資料夾、
+沒有 `__pycache__` —— 這是 AnkiWeb 的硬性規定。
+
 ---
 
-## Title
+## Title ／ 標題
+
+Under 80 characters. ／ 上限 80 字元。
 
 ```
 AnkiPop - double-click any word to make a Merriam-Webster card (Windows)
 ```
 
-## Tags
+## Tags ／ 標籤
 
 ```
 vocabulary english dictionary merriam-webster lookup windows
 ```
 
-## Support Page
+## Support Page ／ 支援頁
 
 ```
 https://github.com/shhschen/AnkiPop-Addon/issues
 ```
 
-## Branches
+## Branches ／ 分支
 
-One branch, minimum **23.10**. That is the first release where the standard
-builds are Qt6-only, and the window uses Qt6 enum syntax (`Qt.WindowType.X`),
-which a Qt5 build would reject. Developed and tested on **26.9.5**.
+One branch, minimum **23.10**. That is the first release whose standard
+builds are Qt6-only, and the window uses Qt6 enum syntax
+(`Qt.WindowType.X`), which a Qt5 build rejects. Developed and tested on
+**26.9.5** — 23.10 is reasoning, not measurement, so raise it if you would
+rather not guess.
+
+一個分支，最低版本 **23.10**。那是標準版開始只有 Qt6 的第一個版本，而視窗用
+了 Qt6 的列舉寫法（`Qt.WindowType.X`），Qt5 版會直接錯。實際開發與測試的版本
+是 **26.9.5** —— 23.10 是推論不是實測，不想用猜的就往上填。
 
 Leave the maximum empty: there is no known upper bound, and a `-` prefix
 would stop the add-on downloading on newer Anki for no reason.
 
----
-
-## Description
-
-Paste everything between the lines. Markdown and basic HTML are supported.
+最高版本留空。沒有已知的上限，加 `-` 前綴只會讓新版 Anki 莫名其妙裝不了。
 
 ---
 
-**Windows only.** The part that catches words uses a Windows mouse hook;
-on macOS and Linux the add-on loads and the manual lookup works, but
+## Description ／ 說明
+
+Paste everything between the rules. Markdown and basic HTML are supported.
+The listing is public and international, so the body is English with a
+short Chinese summary at the end.
+
+貼兩條分隔線之間的全部內容。支援 Markdown 和基本 HTML。這個頁面是公開而且
+面向國際的，所以主體用英文，結尾附一段中文摘要。
+
+---
+
+**Windows only.** The part that catches words uses a Windows mouse hook.
+On macOS and Linux the add-on loads and the manual lookup works, but
 double-clicking will not do anything.
 
 Double-click a word anywhere on screen — a browser, a PDF, an editor — and
@@ -69,19 +91,26 @@ scan-popup dictionary on Windows, this installs a **low-level mouse hook**,
 notices a double-click, synthesises **Ctrl+C** to the focused window, reads
 the clipboard, and puts back whatever the clipboard held before.
 
-You should know that before installing it, and the hook runs inside Anki's
-own process, because Anki ships an embedded interpreter with no
-`python.exe` to launch a helper with. The hook callback does nothing but
-compare two timestamps and two coordinates; Ctrl+C, the clipboard and the
-network all run on other threads, and the collection is only touched from
-Anki's main thread. **Set `listen_on_start` to `false` in the config if you
-would rather not have a global mouse hook in the process that holds your
-collection** — Tools › AnkiPop › Look up a word still works.
+You should know that before installing it. The hook runs inside Anki's own
+process, because Anki ships an embedded interpreter with no `python.exe` to
+launch a helper with. The hook callback does nothing but compare two
+timestamps and two coordinates; Ctrl+C, the clipboard and the network all
+run on other threads, and the collection is only ever touched from Anki's
+main thread.
 
-Two things stop it being obnoxious: Windows' clipboard sequence number says
-whether Ctrl+C actually produced anything, so double-clicking a desktop
-icon or a toolbar button stays silent; and the selection has to look like a
-word, so `foo()` in an editor is rejected rather than quietly trimmed.
+There is a `listen_on_start` setting that stops the hook being armed, but
+be clear about what that leaves: the double-click capture *is* the point of
+this add-on, and without it you have a manual lookup box. **If a global
+mouse hook inside Anki is not something you want, the honest answer is not
+to turn it off here but to use the standalone version**, which does the
+same job from its own process, where a fault cannot reach your collection:
+<https://github.com/shhschen/AnkiPop>
+
+Two things stop the capture being obnoxious: Windows' clipboard sequence
+number says whether Ctrl+C actually produced anything, so double-clicking a
+desktop icon or a toolbar button stays silent; and the selection has to
+look like a word, so `foo()` in an editor is rejected rather than quietly
+trimmed.
 
 ### Before it will make a card
 
@@ -108,14 +137,35 @@ word, so `foo()` in an editor is rejected rather than quietly trimmed.
 
 Source and issues: **<https://github.com/shhschen/AnkiPop-Addon>**
 
-There is also a **standalone version** that does the same thing as a
-separate program driving Anki through AnkiConnect, which keeps the mouse
-hook out of Anki's process:
-<https://github.com/shhschen/AnkiPop>
-
 MIT licensed. Definitions, example sentences and pronunciation audio are
 Merriam-Webster's and are fetched when you look a word up; none of it is
 bundled. Using the Developer API means agreeing to
 [their terms](https://dictionaryapi.com/info/terms-of-service).
+
+### 中文簡介
+
+**只能在 Windows 上用。** 抓字的部分靠 Windows 的滑鼠鉤子，macOS 和 Linux 上
+附加元件載入得了、手動查詢也能用，但雙擊不會有反應。
+
+在任何地方雙擊一個字 —— 瀏覽器、PDF、編輯器都行 —— 就會跳出 Merriam-Webster
+的解釋。選一個義項，要的話再選一句 M-W 的例句，按 Enter 就成卡。像 *sail*
+這種身兼多個詞性的字會列出來讓你選，不會替你猜。
+
+不需要 AnkiConnect：卡片是透過 Anki 自己的 collection API 加的，所以
+**Ctrl+Z 可以復原**。
+
+**抓字的原理你該知道**：Windows 沒有「現在選起來的是什麼」這種 API，所以這個
+附加元件會裝一個**低階滑鼠鉤子**、發現雙擊、模擬 **Ctrl+C** 送給當前視窗、讀
+剪貼簿，然後把剪貼簿還原。鉤子跑在 Anki 自己的行程裡，因為 Anki 內嵌直譯器、
+沒有附 `python.exe` 可以拿來啟動輔助行程。設定裡的 `listen_on_start` 可以不
+啟用鉤子，但那等於只剩手動查詢 —— **不能接受這個鉤子的話，該用的是
+[獨立版](https://github.com/shhschen/AnkiPop)**，它在自己的行程裡做同樣的事，
+出問題碰不到你的學習資料。
+
+要做得出卡片還需要兩樣東西：一把免費的
+[Merriam-Webster API key](https://dictionaryapi.com/register/index)（選
+Collegiate Dictionary with Audio），以及一個欄位對得上的筆記類型（現成的在
+[這裡](https://github.com/shhschen/AnkiPop/tree/main/notetype)，工具 ›
+AnkiPop › Check setup 會告訴你現在這個行不行）。
 
 ---
