@@ -490,12 +490,44 @@ def _stem_of(word):
     return first[:max(4, int(len(first) * 0.6))]
 
 
+_SPAN_TAG = re.compile(r"<(/?)span\b[^>]*>", re.I)
+
+
+def _span_body(markup, start):
+    """What is inside a <span> whose opening tag ended at `start`.
+
+    Splitting on the first `</span>` is not good enough: M-W marks the
+    headword inside its own example sentences, so in
+
+        <span class="ex-sent has-aq sents">… emblems of
+          <span class="mw_t_wi">fawning</span> yet fickle fandom …</span>
+
+    the first close belongs to the inner span and the sentence comes back
+    cut in half -- or, after the length filter, not at all. Counting opens
+    against closes gets the whole thing.
+    """
+    depth = 1
+    for tag in _SPAN_TAG.finditer(markup, start):
+        depth += -1 if tag.group(1) else 1
+        if depth == 0:
+            return markup[start:tag.start()]
+    return markup[start:]
+
+
 def _scrape_examples(tail, headword):
     """Example sentences, best first.
 
     Two kinds live on the page: the dictionary's own illustrations (class
-    `no-aq`) and dated citations from the web (`has-aq`, with the source in
-    a sibling span). The first kind reads far better on a card.
+    `no-aq`) and dated citations from the web (`has-aq`). The first kind
+    reads far better on a card.
+
+    The citation's source is in a sibling span of its own, marked `aq`,
+    which is skipped -- it is where "—Chicago Tribune, 3 Jan. 2025" lives,
+    and it is not part of the sentence. M-W serves two shapes for the
+    sentence itself, one wrapping it in an inner `t` span and one not, so
+    this takes whatever the span contains rather than looking for the
+    inner one; the nested copies that produces are dropped by the dedupe
+    below.
 
     Everything is filtered against the headword, because M-W also prints
     example sentences for each *synonym* in the thesaurus block -- "an
@@ -505,23 +537,17 @@ def _scrape_examples(tail, headword):
     stem = _stem_of(headword)
     clean, cited = [], []
     for m in re.finditer(r'<span class="([^"]*\bex-sent\b[^"]*)"[^>]*>', tail):
-        css = m.group(1)
-        chunk = tail[m.end():m.end() + 4000]
-        chunk = re.sub(r'<span class="thread-anchor">\s*</span>', "", chunk)
-        if "has-aq" in css:
-            # The sentence is in the inner `t` span; the attribution is a
-            # sibling, so taking the inner span drops it for free.
-            inner = re.search(r'<span class="t has-aq">(.*?)</span>',
-                              chunk, re.S)
-            raw = inner.group(1) if inner else ""
-        else:
-            raw = chunk.split("</span>")[0]
-        text = re.sub(r"\s+", " ", _plain(raw)).strip()
+        classes = m.group(1).split()
+        if "aq" in classes:
+            continue                      # the attribution, not the sentence
+        body = _span_body(tail, m.end())
+        body = re.sub(r'<span class="thread-anchor">\s*</span>', "", body)
+        text = re.sub(r"\s+", " ", _plain(body)).strip()
         if not (12 < len(text) < 220):
             continue
         if stem and stem not in text.lower():
             continue
-        (cited if "has-aq" in css else clean).append(text)
+        (cited if "has-aq" in classes else clean).append(text)
 
     seen, out = set(), []
     for text in clean + cited:

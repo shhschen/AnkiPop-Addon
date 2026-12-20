@@ -404,6 +404,73 @@ class TestSeveralPicks(unittest.TestCase):
         self.assertIn("(no definition)", fields["Back"])
 
 
+class TestScrapedExamples(unittest.TestCase):
+    """Pulling example sentences out of a dictionary page.
+
+    Merriam-Webster serves the citations in two shapes and marks the
+    headword inside the sentence, so both the span nesting and the
+    attribution have to be handled or sentences come back truncated --
+    or, once the length filter has had them, not at all.
+    """
+
+    # The shape with an inner `t` span.
+    INNER = ('<span class="ex-sent first-child has-aq sents">'
+             '<span class="t has-aq">Wind filled the '
+             '<span class="mw_t_wi">sails</span> and our journey had '
+             'begun.</span></span>'
+             '<span class="ex-sent aq has-aq sents"><span class="aq">'
+             '<span class="auth">The Atlantic</span></span></span>')
+
+    # The shape without one -- the sentence sits straight inside.
+    BARE = ('<span class="ex-sent  has-aq sents">He is surrounded by a '
+            'dozen <span class="mw_t_wi">sailing</span> enthusiasts '
+            'every summer.</span>'
+            '<span class="ex-sent aq has-aq sents"><span class="aq">'
+            '<span class="auth">Chicago Tribune</span></span></span>')
+
+    # A dictionary illustration, same headword marking.
+    ILLUSTRATION = ('<span class="ex-sent first-child no-aq sents">'
+                    '<span class="ex-sent first-child t no-aq sents">'
+                    'the bill <span class="mw_t_wi">sailed</span> through '
+                    'the legislature</span></span>')
+
+    def test_sentence_survives_the_marked_headword(self):
+        found = mw._scrape_examples(self.INNER, "sail")
+        self.assertIn("Wind filled the sails and our journey had begun.",
+                      found)
+
+    def test_citation_without_an_inner_span_is_still_found(self):
+        found = mw._scrape_examples(self.BARE, "sail")
+        self.assertIn("He is surrounded by a dozen sailing enthusiasts "
+                      "every summer.", found)
+
+    def test_illustration_is_not_cut_at_the_marked_word(self):
+        # "the bill sailed" on its own is under the length floor, so the
+        # old truncation lost this one entirely.
+        found = mw._scrape_examples(self.ILLUSTRATION, "sail")
+        self.assertEqual(found, ["the bill sailed through the legislature"])
+
+    def test_the_attribution_is_not_a_sentence(self):
+        found = mw._scrape_examples(self.INNER + self.BARE, "sail")
+        self.assertFalse([t for t in found
+                          if "Atlantic" in t or "Chicago" in t])
+
+    def test_nesting_does_not_produce_the_same_sentence_twice(self):
+        found = mw._scrape_examples(self.ILLUSTRATION, "sail")
+        self.assertEqual(len(found), len(set(found)))
+
+    def test_illustrations_come_before_citations(self):
+        found = mw._scrape_examples(self.INNER + self.ILLUSTRATION, "sail")
+        self.assertLess(found.index("the bill sailed through the legislature"),
+                        found.index("Wind filled the sails and our journey "
+                                    "had begun."))
+
+    def test_another_word_s_sentence_is_left_out(self):
+        other = ('<span class="ex-sent  has-aq sents">an astute player of '
+                 'party politics who never misses a trick.</span>')
+        self.assertEqual(mw._scrape_examples(other, "perspicacious"), [])
+
+
 class TestChoose(unittest.TestCase):
     """The rule behind the tick boxes, shared by both popups."""
 
