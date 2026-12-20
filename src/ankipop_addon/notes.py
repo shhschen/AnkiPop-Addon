@@ -40,6 +40,23 @@ class NoteTypeProblem(Exception):
     """The configured note type is missing or cannot hold our fields."""
 
 
+def respell(pron):
+    """The pronunciation in the backslashes Merriam-Webster prints it with.
+
+    The API hands `prs.mw` over bare -- `ˈsāl` for *sail* -- while the
+    dictionary, the Word of the Day feed and therefore every Word of the Day
+    card in the same deck show `\\ˈsāl\\`. Without this the cards this
+    program writes were the only ones in the deck with nothing around the
+    respelling, which read as a mistake rather than as another notation.
+
+    Idempotent, so a value that already carries them is left as it is.
+    """
+    text = (pron or "").strip()
+    if not text:
+        return ""
+    return "\\{}\\".format(text.strip("\\").strip())
+
+
 def build_fields(word, definition, context="", pron="", pos="",
                  link="", sound_tag="", source_label="Merriam-Webster"):
     """The nine note fields.
@@ -50,7 +67,7 @@ def build_fields(word, definition, context="", pron="", pos="",
     the sentence.
     """
     esc_word = html.escape(word)
-    esc_pron = html.escape(pron or "")
+    esc_pron = html.escape(respell(pron))
     esc_pos = html.escape(pos or "")
     definition = definition or "(no definition)"
 

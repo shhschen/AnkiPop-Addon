@@ -327,7 +327,7 @@ class TestFields(unittest.TestCase):
 
     def test_back_carries_pron_pos_and_footer(self):
         back = self.fields["Back"]
-        self.assertIn("per-spuh-KAY-shuhs", back)
+        self.assertIn("\\per-spuh-KAY-shuhs\\", back)
         self.assertIn("adjective", back)
         self.assertIn("lookup-footer-brand", back)
         self.assertIn("audio-button-anki", back)
@@ -350,6 +350,27 @@ class TestFields(unittest.TestCase):
                                   pron='q"r', pos="<i>")
         self.assertNotIn("<b>", nasty["FrontContext"])
         self.assertIn("&lt;b&gt;", nasty["FrontContext"])
+
+
+class TestRespell(unittest.TestCase):
+    """M-W prints its respelling between backslashes; the API does not."""
+
+    def test_wraps_the_bare_api_value(self):
+        self.assertEqual(anki.respell("\u02c8sa\u0304l"), "\\\u02c8sa\u0304l\\")
+
+    def test_leaves_an_already_wrapped_value_alone(self):
+        # The Word of the Day feed already carries them; wrapping twice
+        # would read as an escape rather than as the dictionary's notation.
+        self.assertEqual(anki.respell("\\\u02c8sa\u0304l\\"), "\\\u02c8sa\u0304l\\")
+
+    def test_nothing_in_nothing_out(self):
+        self.assertEqual(anki.respell(""), "")
+        self.assertEqual(anki.respell(None), "")
+
+    def test_the_card_field_carries_them(self):
+        fields = anki.build_fields(word="sail", definition="to travel",
+                                   pron="\u02c8sa\u0304l")
+        self.assertIn("\\\u02c8sa\u0304l\\", fields["Back"])
 
 
 if __name__ == "__main__":
