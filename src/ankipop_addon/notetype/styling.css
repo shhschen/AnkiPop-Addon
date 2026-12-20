@@ -170,7 +170,7 @@
 
 .lookup-context-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
 }
 
@@ -189,7 +189,52 @@
   font-style: inherit;     /* 例句本身已經是斜體，不要再疊一層 */
 }
 
-.lookup-context-audio { flex: none; }
+/* 例句播放鍵。位置比照 eggrolls-JLPT10k-v3.5 的 .SentAudio：
+   例句右側、垂直置中，沒有音檔就不佔位。
+
+   單字發音那顆是自製按鈕再轉發點擊，這裡故意不跟進：
+   樣板的 JS 已經把 Anki 原生的 .soundLink 整顆搬進這個槽，
+   而原生按鈕在桌面版、AnkiMobile、AnkiDroid 上都能直接點。 */
+.lookup-context-audio {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 沒有 Context Audio 的卡，JS 搬不到東西，槽就留空 */
+.lookup-context-audio:empty { display: none; }
+
+.lookup-context-audio .replay-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.7em;
+  height: 1.7em;
+  margin: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.lookup-context-audio .replay-button:hover { background: var(--accent-soft); }
+
+.lookup-context-audio .replay-button svg {
+  display: block;
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.lookup-context-audio .replay-button svg circle {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 3px;
+}
+
+.lookup-context-audio .replay-button svg path { fill: var(--muted); }
+
+.lookup-context-audio .replay-button:hover svg circle { stroke: var(--accent); }
+.lookup-context-audio .replay-button:hover svg path { fill: var(--accent); }
 
 /* ------------------------------------------------- 音檔 / audio ---- */
 .audio-button-container {
@@ -216,12 +261,12 @@
   background: var(--accent-soft);
 }
 
-/* Anki 自己的播放鍵藏起來，點擊由上面那顆漂亮的轉發過去 */
+/* Anki 自己的播放鍵藏起來，點擊由上面那顆漂亮的轉發過去。
+   例句那顆不走這條路，它是直接顯示的，見上面。 */
 .audio-button-anki,
-.lookup-context-audio .soundLink,
 .audio-button-anki .soundLink { display: none; }
 
-.replay-button.soundLink svg { display: none; }
+#hidden-audio .replay-button.soundLink svg { display: none; }
 
 /* ------------------------------------------- 反向卡 / reverse ---- */
 .reverse-label-wrapper {

@@ -1,7 +1,7 @@
 # Keeping the copied modules in step
 
-An Anki add-on ships as one self-contained folder, so three modules are
-copied in from [AnkiPop](https://github.com/shhschen/AnkiPop) rather than
+An Anki add-on ships as one self-contained folder, so three modules and
+the note type are copied in from [AnkiPop](https://github.com/shhschen/AnkiPop) rather than
 imported:
 
 | Here | There | What it does |
@@ -9,6 +9,11 @@ imported:
 | `src/ankipop_addon/dictionary.py` | `ankipop/mw.py` | Merriam-Webster lookups, API and website |
 | `src/ankipop_addon/catcher.py` | `ankipop/catcher.py` | double-click → Ctrl+C → clipboard → word |
 | `src/ankipop_addon/winapi.py` | `ankipop/winapi.py` | the ctypes bindings underneath it |
+| `src/ankipop_addon/notetype/` | `notetype/MW_Word_of_the_day/` | the note type: two templates, the stylesheet, the field list |
+
+The note type is four data files, not code, so it carries no vendoring
+note; keep the two folders byte-identical and run
+`notetype/install_notetype.py --update` in AnkiPop after changing them.
 
 Renamed on the way in: `mw.py` became `dictionary.py`. In a package's
 `__init__.py` the module globals *are* the package attributes, so
