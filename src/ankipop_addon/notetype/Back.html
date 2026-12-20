@@ -25,7 +25,9 @@
      也不去相信 Context 欄位自己的標記（見下面第 4 段的說明）。 -->
 <div id="target-word-source" style="display:none;">{{Word}}</div>
 
-<!-- 單字發音：維持隱藏，由 Wordwise 原本那顆按鈕轉發點擊 -->
+<!-- 單字發音：Anki 會把 [sound:] 轉成 .soundLink 按鈕，
+     由下面的 JS 搬到音標旁邊，跟例句那顆一模一樣。
+     這個 div 本身維持隱藏，只是按鈕的來源。 -->
 <div id="hidden-audio" style="display:none;">
   {{VocabAudio}}
 </div>
@@ -34,7 +36,8 @@
      由下面的 JS 搬到 Context 旁邊，變成看得見的播放鈕。
 
      擺在 hidden-audio 後面是刻意的 —— Anki 的自動播放會照樣板裡
-     出現的順序走，所以會先念單字、再念例句。
+     出現的順序走（JS 搬動 DOM 不影響它），所以會先念單字、
+     再念例句。
      （牌組選項若關掉「自動播放」，兩顆按鈕都還是可以手動點。） -->
 <div id="context-audio-source" style="display:none;">{{Context Audio}}</div>
 
@@ -97,31 +100,49 @@
   setTimeout(() => clearInterval(insertTimer), 10000);
 
 
-  /* =========================
-     3. Audio 按鈕替換（單字發音）
-     ========================= */
-  const timer = setInterval(() => {
-    const originalBtn = document.querySelector('.lookup-audio-button, .audio-button-web');
-    const localAudioLink = document.querySelector('#hidden-audio .soundLink, #hidden-audio a.soundLink');
+  /* =========================================================
+     3. 單字播放鍵
 
-    if (originalBtn && localAudioLink) {
-      clearInterval(timer);
+        跟上面的例句播放鍵做同一件事：把 Anki 原生的 .soundLink 搬到
+        音標旁邊那個插槽裡。以前是另做一顆漂亮的按鈕、再把點擊轉發給
+        藏起來的原生連結；現在兩顆按鈕長得一樣、行為也一樣，CSS 只要
+        寫一份，也不必再倚賴 click 轉發在每個平台上都成立。
 
-      originalBtn.addEventListener('click', function(e) {
-        e.preventDefault();
-        e.stopPropagation();
-
-        localAudioLink.click();
-
-        originalBtn.classList.add('playing');
-        setTimeout(() => originalBtn.classList.remove('playing'), 1000);
-      }, true);
-
-      console.log("Wordwise audio button re-routed to local file.");
+        .audio-button-anki 這個空的 span，AnkiPop 寫的卡在 HTML 裡就有，
+        位置正好在音標後面。別處匯入的卡未必有，所以找不到就自己補一個：
+        有音標那一行就掛在那一行，連音標都沒有的就在標題下面補一行。
+     ========================================================= */
+  function attachWordAudio() {
+    let slot = document.querySelector('.audio-button-anki');
+    if (!slot) {
+      slot = document.createElement('span');
+      slot.className = 'audio-button-anki';
+      const pron = document.querySelector('.lookup-pronunciation');
+      if (pron) {
+        pron.appendChild(slot);
+      } else {
+        const word = document.querySelector('.lookup-header .lookup-word');
+        if (!word) return false;
+        const row = document.createElement('div');
+        row.className = 'lookup-pronunciation';
+        row.appendChild(slot);
+        word.after(row);
+      }
     }
-  }, 100);
+    if (slot.querySelector('.soundLink')) return true;      // 已經搬過了
+    const link = document.querySelector(
+      '#hidden-audio .soundLink, #hidden-audio a.soundLink');
+    if (!link) return false;
+    slot.appendChild(link);
+    return true;
+  }
 
-  setTimeout(() => clearInterval(timer), 10000);
+  if (!attachWordAudio()) {
+    const wordTimer = setInterval(() => {
+      if (attachWordAudio()) clearInterval(wordTimer);
+    }, 100);
+    setTimeout(() => clearInterval(wordTimer), 5000);
+  }
 
 
   /* =========================================================

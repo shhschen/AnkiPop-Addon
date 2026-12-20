@@ -25,6 +25,8 @@
   --accent-soft: hsl(50deg 100% 50% / 15%);
   --accent-line: hsl(50deg 100% 50% / 80%);
   --radius: 10px;
+  --audio-button-size: 25px;
+  --audio-glyph-size: 17px;
   --sans: "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif;
   --serif: Georgia, "Times New Roman", serif;
 }
@@ -189,84 +191,77 @@
   font-style: inherit;     /* 例句本身已經是斜體，不要再疊一層 */
 }
 
-/* 例句播放鍵。位置比照 eggrolls-JLPT10k-v3.5 的 .SentAudio：
-   例句右側、垂直置中，沒有音檔就不佔位。
+/* 例句播放鍵的位置：比照 eggrolls-JLPT10k-v3.5 的 .SentAudio，
+   例句右側、垂直置中。按鈕長什麼樣子寫在下面
+   「音檔 / audio」那一段，跟單字那一顆共用。 */
+.lookup-context-audio { flex: none; }
 
-   單字發音那顆是自製按鈕再轉發點擊，這裡故意不跟進：
-   樣板的 JS 已經把 Anki 原生的 .soundLink 整顆搬進這個槽，
-   而原生按鈕在桌面版、AnkiMobile、AnkiDroid 上都能直接點。 */
+/* ------------------------------------------------- 音檔 / audio ---- */
+
+/* 兩顆播放鍵用同一套樣式：單字的在音標旁邊，例句的在例句右側。
+   兩顆都是 Anki 原生的 .replay-button，由 Back.html 的 JS 從隱藏的
+   來源搬過來。原生按鈕在桌面版、AnkiMobile、AnkiDroid 上都能直接
+   點，所以不再像以前那樣另做一顆再轉發點擊。 */
+.audio-button-anki,
 .lookup-context-audio {
-  flex: none;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
-/* 沒有 Context Audio 的卡，JS 搬不到東西，槽就留空 */
+/* 沒有音檔的卡，JS 搬不到東西，槽留空——不要留一塊空白 */
+.audio-button-anki:empty,
 .lookup-context-audio:empty { display: none; }
 
+.audio-button-anki .replay-button,
 .lookup-context-audio .replay-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.7em;
-  height: 1.7em;
+  width: var(--audio-button-size);
+  height: var(--audio-button-size);
   margin: 0;
   border-radius: 50%;
   cursor: pointer;
   transition: background 0.12s ease;
 }
 
+.audio-button-anki .replay-button:hover,
 .lookup-context-audio .replay-button:hover { background: var(--accent-soft); }
 
+.audio-button-anki .replay-button svg,
 .lookup-context-audio .replay-button svg {
   display: block;
-  width: 1.15em;
-  height: 1.15em;
+  width: var(--audio-glyph-size);
+  height: var(--audio-glyph-size);
 }
 
+.audio-button-anki .replay-button svg circle,
 .lookup-context-audio .replay-button svg circle {
   fill: none;
   stroke: var(--muted);
   stroke-width: 3px;
 }
 
+.audio-button-anki .replay-button svg path,
 .lookup-context-audio .replay-button svg path { fill: var(--muted); }
 
+.audio-button-anki .replay-button:hover svg circle,
 .lookup-context-audio .replay-button:hover svg circle { stroke: var(--accent); }
+
+.audio-button-anki .replay-button:hover svg path,
 .lookup-context-audio .replay-button:hover svg path { fill: var(--accent); }
 
-/* ------------------------------------------------- 音檔 / audio ---- */
 .audio-button-container {
   display: inline-flex;
   align-items: center;
 }
 
+/* 以前那顆自製的播放鍵。舊卡的 HTML 裡還留著它，連同 Wordwise
+   寫的 inline onclick（會跑去拿 Cambridge 的網址），所以藏起來，
+   不讓它作用。 */
 .audio-button-web,
-.lookup-audio-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.7em;
-  height: 1.7em;
-  border-radius: 50%;
-  color: var(--muted);
-  cursor: pointer;
-  transition: color 0.12s ease, background 0.12s ease;
-}
-
-.audio-button-web:hover,
-.lookup-audio-button:hover {
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-/* Anki 自己的播放鍵藏起來，點擊由上面那顆漂亮的轉發過去。
-   例句那顆不走這條路，它是直接顯示的，見上面。 */
-.audio-button-anki,
-.audio-button-anki .soundLink { display: none; }
-
-#hidden-audio .replay-button.soundLink svg { display: none; }
+.lookup-audio-button { display: none; }
 
 /* ------------------------------------------- 反向卡 / reverse ---- */
 .reverse-label-wrapper {
