@@ -133,10 +133,13 @@ On macOS and Linux the add-on loads and the manual lookup works, but
 double-clicking will not do anything.
 
 Double-click a word anywhere on screen — a browser, a PDF, an editor — and
-a window appears with what Merriam-Webster says about it. Pick a sense,
-optionally pick one of M-W's example sentences, press Enter, and it is a
-card. A word that is several parts of speech, like *sail*, offers a row of
-choices rather than guessing which one you meant.
+a window appears with what Merriam-Webster says about it. Tick the senses
+worth keeping and up to two of M-W's example sentences, press Enter, and it
+is a card. A word that is several parts of speech, like *sail*, offers a row
+of choices rather than guessing which one you meant.
+
+Several senses become a numbered list on the card; the two sentences sit one
+under the other, each with its own play button.
 
 ![The AnkiPop lookup window inside Anki: the word sail, with noun and verb buttons, the verb's definitions and example sentences, and an Add to Anki button](https://raw.githubusercontent.com/shhschen/AnkiPop-Addon/main/docs/lookup.png)
 
