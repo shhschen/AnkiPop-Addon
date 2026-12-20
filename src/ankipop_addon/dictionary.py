@@ -491,16 +491,17 @@ def _stem_of(word):
 
 
 _SPAN_TAG = re.compile(r"<(/?)span\b[^>]*>", re.I)
+_SPAN_OPEN = re.compile(r'<span class="([^"]*)"[^>]*>', re.I)
 
 
-def _span_body(markup, start):
-    """What is inside a <span> whose opening tag ended at `start`.
+def _span_extent(markup, start):
+    """(what is inside a <span> whose opening tag ended at `start`, index past its close).
 
     Splitting on the first `</span>` is not good enough: M-W marks the
     headword inside its own example sentences, so in
 
-        <span class="ex-sent has-aq sents">… emblems of
-          <span class="mw_t_wi">fawning</span> yet fickle fandom …</span>
+        <span class="ex-sent has-aq sents">... emblems of
+          <span class="mw_t_wi">fawning</span> yet fickle fandom ...</span>
 
     the first close belongs to the inner span and the sentence comes back
     cut in half -- or, after the length filter, not at all. Counting opens
@@ -510,8 +511,26 @@ def _span_body(markup, start):
     for tag in _SPAN_TAG.finditer(markup, start):
         depth += -1 if tag.group(1) else 1
         if depth == 0:
-            return markup[start:tag.start()]
-    return markup[start:]
+            return markup[start:tag.start()], tag.end()
+    return markup[start:], len(markup)
+
+
+def _span_body(markup, start):
+    return _span_extent(markup, start)[0]
+
+
+def _drop_spans(markup, wanted):
+    """`markup` without any <span> carrying the class `wanted`, contents and all."""
+    kept, pos = [], 0
+    for m in _SPAN_OPEN.finditer(markup):
+        if m.start() < pos:
+            continue                      # inside a span already dropped
+        if wanted not in m.group(1).split():
+            continue
+        kept.append(markup[pos:m.start()])
+        pos = _span_extent(markup, m.end())[1]
+    kept.append(markup[pos:])
+    return "".join(kept)
 
 
 def _scrape_examples(tail, headword):
@@ -521,13 +540,12 @@ def _scrape_examples(tail, headword):
     `no-aq`) and dated citations from the web (`has-aq`). The first kind
     reads far better on a card.
 
-    The citation's source is in a sibling span of its own, marked `aq`,
-    which is skipped -- it is where "—Chicago Tribune, 3 Jan. 2025" lives,
-    and it is not part of the sentence. M-W serves two shapes for the
-    sentence itself, one wrapping it in an inner `t` span and one not, so
-    this takes whatever the span contains rather than looking for the
-    inner one; the nested copies that produces are dropped by the dedupe
-    below.
+    A citation carries its source in a nested span marked `aq` -- where
+    "—Chicago Tribune, 3 Jan. 2025" lives -- which is cut out, contents
+    and all: it is not part of the sentence and has no place on a card.
+    M-W serves two shapes for the sentence itself, one wrapping it in an
+    inner `t` span and one leaving it bare, so this takes whatever the
+    `ex-sent` span contains rather than looking for the inner one.
 
     Everything is filtered against the headword, because M-W also prints
     example sentences for each *synonym* in the thesaurus block -- "an
@@ -541,7 +559,8 @@ def _scrape_examples(tail, headword):
         if "aq" in classes:
             continue                      # the attribution, not the sentence
         body = _span_body(tail, m.end())
-        body = re.sub(r'<span class="thread-anchor">\s*</span>', "", body)
+        body = _drop_spans(body, "aq")            # "-- Vulture, 10 Nov. 2026"
+        body = _drop_spans(body, "thread-anchor")
         text = re.sub(r"\s+", " ", _plain(body)).strip()
         if not (12 < len(text) < 220):
             continue

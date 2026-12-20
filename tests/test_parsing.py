@@ -465,6 +465,32 @@ class TestScrapedExamples(unittest.TestCase):
                         found.index("Wind filled the sails and our journey "
                                     "had begun."))
 
+    # What the live page really serves: the source sits in a span nested
+    # *inside* the sentence's own span, not beside it.
+    NESTED_AQ = ('<span class="ex-sent has-aq sents" id="hm-7692689">'
+                 '<span class="thread-anchor"></span>'
+                 '<span class="t has-aq">Wind filled the '
+                 '<em>sails</em> and our journey had begun.</span>'
+                 '<span class="aq has-aq"><span class="auth">'
+                 '<span class="mdash">&mdash;</span>Jackson McHenry,'
+                 '<em>Vulture</em>, 10 Nov. 2026</span></span></span>')
+
+    def test_a_nested_attribution_is_cut_out(self):
+        found = mw._scrape_examples(self.NESTED_AQ, "sail")
+        self.assertEqual(found,
+                         ["Wind filled the sails and our journey had begun."])
+
+    def test_a_dash_inside_the_sentence_is_kept(self):
+        # Cutting at the em dash instead of at the `aq` span would take
+        # half of this one with it.
+        markup = ('<span class="ex-sent has-aq sents">She is played with an '
+                  'unnerving quality by James \u2014 a knowing, even '
+                  '<span class="mw_t_wi">domineering</span> smile curling '
+                  'around her lips.</span>')
+        found = mw._scrape_examples(markup, "domineering")
+        self.assertEqual(len(found), 1)
+        self.assertTrue(found[0].endswith("around her lips."))
+
     def test_another_word_s_sentence_is_left_out(self):
         other = ('<span class="ex-sent  has-aq sents">an astute player of '
                  'party politics who never misses a trick.</span>')
