@@ -28,6 +28,8 @@ inside Anki wants the standalone AnkiPop, which does the same job from its
 own process.
 """
 
+__version__ = "0.2.0"
+
 from aqt import gui_hooks, mw
 from aqt.qt import QAction, QKeySequence
 from aqt.utils import askUser, getText, showInfo, tooltip
