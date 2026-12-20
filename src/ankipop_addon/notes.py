@@ -32,8 +32,8 @@ LANG_BADGE = (
     '</span></div></div>'
 )
 
-REQUIRED_FIELDS = ("Word", "Context", "FrontContext", "Back", "BackDefOnly",
-                   "VocabAudio")
+REQUIRED_FIELDS = ("Word", "Context", "Context2", "FrontContext", "Back",
+                   "BackDefOnly", "VocabAudio")
 
 
 class NoteTypeProblem(Exception):
@@ -57,19 +57,75 @@ def respell(pron):
     return "\\{}\\".format(text.strip("\\").strip())
 
 
+def _as_list(value):
+    """One string or several -- callers may pass either."""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [value] if value.strip() else []
+    return [str(v) for v in value if str(v).strip()]
+
+
+# A card has two sentence fields, each with its own play button, so the
+# popups stop taking ticks at two.
+MAX_CONTEXTS = 2
+
+
+def choose(definitions, sentences, typed="", fallback=""):
+    """What the ticks in the popup mean, in the one place both fronts share.
+
+    Returns the definitions and the sentences in the order they will reach
+    the card. A sentence typed by hand goes first -- it is the one the
+    reader wrote on purpose -- and whatever does not fit in two is dropped
+    here rather than silently at the field assignment.
+    """
+    picked = _as_list(definitions)
+    if not picked and fallback:
+        picked = [fallback]           # never write a card with no definition
+    kept = _as_list(sentences)
+    typed = (typed or "").strip()
+    if typed:
+        kept = [typed] + [s for s in kept if s != typed]
+    return picked, kept[:MAX_CONTEXTS]
+
+
+def definition_html(definitions):
+    """The definition block: one definition plain, several as a list.
+
+    A single pick renders exactly as it always did, so the thousands of
+    cards already in the deck and a card made today are still the same
+    shape; only picking more than one adds the <ol>.
+    """
+    chosen = _as_list(definitions)
+    if not chosen:
+        return "(no definition)"
+    if len(chosen) == 1:
+        return chosen[0]
+    return ('<ol class="lookup-definition-list">'
+            + "".join("<li>%s</li>" % d for d in chosen)
+            + "</ol>")
+
+
 def build_fields(word, definition, context="", pron="", pos="",
                  link="", sound_tag="", source_label="Merriam-Webster"):
-    """The nine note fields.
+    """Produce the eleven note fields.
 
-    `definition` may contain <em>; `context` should be plain text -- the
-    card template finds the target word in it and colours it, and any
-    inline tag between words would also break Anki's phrase search over
-    the sentence.
+    `definition` and `context` each take one string or a list of them:
+    the popup lets you tick several definitions (they become a numbered
+    list in the one definition block) and up to two sentences (which go
+    into `Context` and `Context2`, each with its own play button on the
+    card).
+
+    A definition may contain <em>; a sentence should be plain text -- the
+    card template finds the target word in it and colours it, and any inline
+    tag between words would also break Anki's phrase search over the
+    sentence.
     """
     esc_word = html.escape(word)
     esc_pron = html.escape(respell(pron))
     esc_pos = html.escape(pos or "")
-    definition = definition or "(no definition)"
+    sentences = _as_list(context)
+    definition = definition_html(definition)
 
     footer = (
         '<div class="lookup-footer">'
@@ -127,13 +183,15 @@ def build_fields(word, definition, context="", pron="", pos="",
     return {
         "Key": word + "_en_english",
         "Word": word,
-        "Context": context or "",
+        "Context": sentences[0] if sentences else "",
+        "Context2": sentences[1] if len(sentences) > 1 else "",
         "FrontContext": front_context,
         "Back": back,
         "BackDefOnly": back_def_only,
         "Reverse": "1",
         "VocabAudio": sound_tag or "",
         "Context Audio": "",
+        "Context Audio 2": "",
     }
 
 

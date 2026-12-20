@@ -70,7 +70,7 @@ def stylesheet(scale=1.0):
     })
     return """
         QDialog { background: %(bg)s; }
-        QDialog, QLabel, QRadioButton, QLineEdit, QPushButton {
+        QDialog, QLabel, QCheckBox, QLineEdit, QPushButton {
             color: %(text)s;
             font-size: %(body_px)spx;
         }

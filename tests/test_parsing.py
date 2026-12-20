@@ -307,8 +307,9 @@ class TestFields(unittest.TestCase):
     def test_has_every_field_of_the_note_type(self):
         self.assertEqual(
             set(self.fields),
-            {"Key", "Word", "Context", "FrontContext", "Back", "BackDefOnly",
-             "Reverse", "VocabAudio", "Context Audio"})
+            {"Key", "Word", "Context", "Context2", "FrontContext", "Back",
+             "BackDefOnly", "Reverse", "VocabAudio", "Context Audio",
+             "Context Audio 2"})
 
     def test_key_matches_the_wotd_convention(self):
         self.assertEqual(self.fields["Key"], "perspicacious_en_english")
@@ -350,6 +351,91 @@ class TestFields(unittest.TestCase):
                                   pron='q"r', pos="<i>")
         self.assertNotIn("<b>", nasty["FrontContext"])
         self.assertIn("&lt;b&gt;", nasty["FrontContext"])
+
+
+class TestSeveralPicks(unittest.TestCase):
+    """The popup lets you tick more than one definition and two sentences."""
+
+    def test_one_definition_renders_without_a_list(self):
+        # The deck is nearly all one-definition cards; they must not grow
+        # an <ol> around a single item just because the code can.
+        fields = anki.build_fields(word="sail", definition="to travel")
+        self.assertIn('class="lookup-definition">to travel<', fields["Back"])
+        self.assertNotIn("lookup-definition-list", fields["Back"])
+
+    def test_several_definitions_become_a_numbered_list(self):
+        fields = anki.build_fields(word="sail",
+                                   definition=["to travel", "a piece of cloth"])
+        back = fields["Back"]
+        self.assertIn('<ol class="lookup-definition-list">', back)
+        self.assertIn("<li>to travel</li>", back)
+        self.assertIn("<li>a piece of cloth</li>", back)
+        # Order is the order they were ticked in, not the page's.
+        self.assertLess(back.index("to travel"), back.index("a piece of cloth"))
+
+    def test_both_sentences_land_in_their_own_field(self):
+        fields = anki.build_fields(word="sail", definition="to travel",
+                                   context=["We set sail.", "The boat sailed."])
+        self.assertEqual(fields["Context"], "We set sail.")
+        self.assertEqual(fields["Context2"], "The boat sailed.")
+
+    def test_a_third_sentence_is_dropped(self):
+        fields = anki.build_fields(word="sail", definition="to travel",
+                                   context=["one", "two", "three"])
+        self.assertEqual(fields["Context2"], "two")
+        self.assertNotIn("three", fields["Context"] + fields["Context2"])
+
+    def test_one_sentence_leaves_the_second_field_empty(self):
+        fields = anki.build_fields(word="sail", definition="to travel",
+                                   context="We set sail.")
+        self.assertEqual(fields["Context"], "We set sail.")
+        self.assertEqual(fields["Context2"], "")
+        self.assertEqual(fields["Context Audio 2"], "")
+
+    def test_blanks_are_not_counted_as_picks(self):
+        fields = anki.build_fields(word="sail", definition=["", "to travel"],
+                                   context=["", "   ", "We set sail."])
+        self.assertNotIn("lookup-definition-list", fields["Back"])
+        self.assertEqual(fields["Context"], "We set sail.")
+        self.assertEqual(fields["Context2"], "")
+
+    def test_no_definition_still_makes_a_card(self):
+        fields = anki.build_fields(word="sail", definition=[])
+        self.assertIn("(no definition)", fields["Back"])
+
+
+class TestChoose(unittest.TestCase):
+    """The rule behind the tick boxes, shared by both popups."""
+
+    DEFS = ["to travel on water", "to move smoothly", "to begin a journey"]
+    EXS = ["Wind filled the sails.", "We sailed along the coast.",
+           "The bill sailed through."]
+
+    def test_what_was_ticked_comes_back_in_order(self):
+        self.assertEqual(
+            anki.choose([self.DEFS[0], self.DEFS[2]], self.EXS[:2]),
+            ([self.DEFS[0], self.DEFS[2]], self.EXS[:2]))
+
+    def test_never_more_than_two_sentences(self):
+        self.assertEqual(anki.choose(["x"], self.EXS)[1], self.EXS[:2])
+
+    def test_a_typed_sentence_goes_first(self):
+        _defs, sentences = anki.choose(["x"], self.EXS[:2], "  Mine.  ")
+        self.assertEqual(sentences, ["Mine.", self.EXS[0]])
+
+    def test_a_typed_sentence_is_not_repeated(self):
+        _defs, sentences = anki.choose(["x"], self.EXS[:2], self.EXS[1])
+        self.assertEqual(sentences, [self.EXS[1], self.EXS[0]])
+
+    def test_nothing_ticked_falls_back_to_the_first_definition(self):
+        self.assertEqual(anki.choose([], [], fallback=self.DEFS[0])[0],
+                         [self.DEFS[0]])
+
+    def test_no_fallback_means_no_definition(self):
+        self.assertEqual(anki.choose([], [])[0], [])
+
+    def test_sentences_are_optional(self):
+        self.assertEqual(anki.choose(["x"], [])[1], [])
 
 
 class TestRespell(unittest.TestCase):

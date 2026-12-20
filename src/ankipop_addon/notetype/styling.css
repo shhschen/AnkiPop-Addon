@@ -159,6 +159,17 @@
   font-weight: 500;
 }
 
+/* 選了不只一個釋義時才會有這個清單。只選一個的卡（牌組裡絕大多數）
+   釋義還是直接寫在 .lookup-definition 裡，沒有多一層。 */
+.lookup-definition-list {
+  margin: 0;
+  padding-left: 1.3em;
+}
+
+.lookup-definition-list li { margin: 3px 0; }
+
+.lookup-definition-list li::marker { color: var(--muted); }
+
 /* --------------------------------------------- 例句 / context ---- */
 .lookup-context { margin-top: 16px; }
 
@@ -174,6 +185,14 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* 第二句：跟第一句之間留一行的距離，前面一條細線把兩句分開，
+   省掉再寫一個「Context 2」標題。只有兩句都在時才出現。 */
+.lookup-context-row + .lookup-context-row {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }
 
 .lookup-context-text {

@@ -6,7 +6,9 @@
 	</div>
 </div>
 
-<!-- 放在外面，等等再用 JS 搬進去 -->
+<!-- 放在外面，等等再用 JS 搬進去。
+     兩個例句各佔一列，各自有自己的播放鍵插槽；第二句是空的就只出
+     現一列，版面跟以前一樣。 -->
 <div id="context-source" style="display:none;">
   {{#Context}}
   <div class="lookup-context">
@@ -16,6 +18,13 @@
         {{Context}}
       </div><div class="lookup-context-audio"></div>
     </div>
+    {{#Context2}}
+    <div class="lookup-context-row">
+      <div class="lookup-context-text">
+        {{Context2}}
+      </div><div class="lookup-context-audio"></div>
+    </div>
+    {{/Context2}}
   </div>
   {{/Context}}
 </div>
@@ -33,13 +42,14 @@
 </div>
 
 <!-- 例句發音：Anki 會把 [sound:] 轉成 .soundLink 按鈕，
-     由下面的 JS 搬到 Context 旁邊，變成看得見的播放鈕。
+     由下面的 JS 搬到對應那一句旁邊，變成看得見的播放鈕。
 
-     擺在 hidden-audio 後面是刻意的 —— Anki 的自動播放會照樣板裡
-     出現的順序走（JS 搬動 DOM 不影響它），所以會先念單字、
-     再念例句。
-     （牌組選項若關掉「自動播放」，兩顆按鈕都還是可以手動點。） -->
+     擺在 hidden-audio 後面、而且第一句在第二句前面，都是刻意的 ——
+     Anki 的自動播放會照樣板裡出現的順序走（JS 搬動 DOM 不影響它），
+     所以會先念單字、再念第一句、最後第二句。
+     （牌組選項若關掉「自動播放」，每顆按鈕都還是可以手動點。） -->
 <div id="context-audio-source" style="display:none;">{{Context Audio}}</div>
+<div id="context-audio-source-2" style="display:none;">{{Context Audio 2}}</div>
 
 <script>
 (function() {
@@ -47,23 +57,33 @@
 
   /* =========================================================
      1. 例句播放鈕
-        把 Anki 原生的 .soundLink 整顆搬到 Context 的插槽裡，
+        把 Anki 原生的 .soundLink 整顆搬到該句的插槽裡，
         而不是另做一顆按鈕再轉發點擊 —— 原生按鈕在桌面版、
         AnkiMobile、AnkiDroid 上都能用，CSS 裡也早就有它的樣式
         （含深色模式），不必多寫。
 
         先搬按鈕、再搬整個 Context 區塊，按鈕就會跟著一起過去，
         不必處理兩次搬移的先後順序。
+
+        兩句各搬各的：第 n 個插槽配第 n 個音檔欄位，所以只有第一句
+        有音檔的時候，第二句不會誤領到別人的按鈕。
      ========================================================= */
+  const AUDIO_SOURCES = ['#context-audio-source', '#context-audio-source-2'];
+
   function attachContextAudio() {
-    const slot = document.querySelector('.lookup-context-audio');
-    if (!slot) return false;
-    if (slot.querySelector('.soundLink')) return true;      // 已經搬過了
-    const link = document.querySelector(
-      '#context-audio-source .soundLink, #context-audio-source a.soundLink');
-    if (!link) return false;
-    slot.appendChild(link);
-    return true;
+    const slots = document.querySelectorAll('.lookup-context-audio');
+    if (!slots.length) return false;
+    let waiting = false;
+    for (let i = 0; i < slots.length; i++) {
+      if (slots[i].querySelector('.soundLink')) continue;   // 已經搬過了
+      const src = document.querySelector(AUDIO_SOURCES[i]);
+      // 欄位是空的就沒有按鈕可等，不必讓輪詢一直轉下去。
+      if (!src || !src.innerHTML.trim()) continue;
+      const link = src.querySelector('.soundLink, a.soundLink');
+      if (link) slots[i].appendChild(link);
+      else waiting = true;
+    }
+    return !waiting;
   }
 
   // 多數情況下 soundLink 在腳本執行時就已經在 DOM 裡；
@@ -241,20 +261,25 @@
   }
 
   function highlightContextTarget() {
-    const host = document.querySelector('.lookup-context-text');
-    if (!host) return false;                       // 這張卡沒有例句
-    if (host.getAttribute('data-target-marked')) return true;
+    const hosts = document.querySelectorAll('.lookup-context-text');
+    if (!hosts.length) return false;               // 這張卡沒有例句
     const src = document.querySelector('#target-word-source');
     const word = src ? src.textContent.trim() : '';
     if (!word) return false;
 
+    // 每一句各自找一次：同一個字在兩句裡的形態可能不同
+    // （fawn / fawning），所以不能共用同一個比到的樣式。
     const pats = patternsFor(word);
-    for (let i = 0; i < pats.length; i++) {
-      let rx;
-      try { rx = new RegExp(pats[i], 'i'); } catch (e) { continue; }
-      if (markFirst(host, rx)) break;
+    for (let h = 0; h < hosts.length; h++) {
+      const host = hosts[h];
+      if (host.getAttribute('data-target-marked')) continue;
+      for (let i = 0; i < pats.length; i++) {
+        let rx;
+        try { rx = new RegExp(pats[i], 'i'); } catch (e) { continue; }
+        if (markFirst(host, rx)) break;
+      }
+      host.setAttribute('data-target-marked', '1');  // 沒找到也不再重試
     }
-    host.setAttribute('data-target-marked', '1');  // 沒找到也不再重試
     return true;
   }
 

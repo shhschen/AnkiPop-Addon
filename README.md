@@ -84,12 +84,14 @@ deck and note type** 會用附加元件自帶的那一份
 | **Ctrl+Shift+P** | pause or resume catching ／ 暫停或恢復抓字 |
 | **Ctrl+Shift+L** | type a word instead ／ 改用打字查 |
 
-In the lookup window: pick a sense, optionally pick an example sentence or
-type your own, Enter to add, Esc to close. Adding goes through Anki's own
+In the lookup window: tick the senses you want — several is fine, they
+become a numbered list on the card — and up to two example sentences, or
+type your own. Enter to add, Esc to close. Adding goes through Anki's own
 undo, so Ctrl+Z works.
 
-查詢視窗裡：選一個義項，要的話再選一句例句或自己打一句，Enter 加入，Esc 關閉。
-加入走的是 Anki 自己的復原機制，所以 Ctrl+Z 有效。
+查詢視窗裡：釋義可以複選（會變成卡片上的編號清單），例句最多勾兩句，也可以
+自己打一句。Enter 加入，Esc 關閉。加入走的是 Anki 自己的復原機制，
+所以 Ctrl+Z 有效。
 
 ---
 

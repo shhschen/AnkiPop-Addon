@@ -13,12 +13,17 @@ import tempfile
 
 from aqt import mw
 from aqt.operations import CollectionOp
-from aqt.qt import (QButtonGroup, QDialog, QFrame, QHBoxLayout, QKeySequence,
-                    QLabel, QLineEdit, QPushButton, QRadioButton, QScrollArea,
+from aqt.qt import (QButtonGroup, QCheckBox, QDialog, QFrame, QHBoxLayout,
+                    QKeySequence, QLabel, QLineEdit, QPushButton, QScrollArea,
                     QShortcut, QSizePolicy, QStyle, Qt, QVBoxLayout, QWidget)
 from aqt.utils import tooltip
 
 from . import dictionary, notes, theme
+
+# The note type has two sentence fields, Context and Context2, each with
+# its own play button on the card, so ticking stops at two. The rule itself
+# lives in notes.py, which both front ends share.
+MAX_CONTEXTS = notes.MAX_CONTEXTS
 
 
 def _pos_label(entries, index):
@@ -45,6 +50,8 @@ class LookupDialog(QDialog):
         self.entry = None
         self.entries = []
         self.pos_buttons = []
+        self.def_picks = []        # [(QCheckBox, text), ...]
+        self.ex_picks = []
         self.scale = theme.clamp(settings.get("ui_scale", 1.0))
         self.colours = theme.palette()
         self._audio = None
@@ -177,33 +184,31 @@ class LookupDialog(QDialog):
         self._areas.append((area, height_at_100))
         return layout
 
-    def _option(self, layout, group, index, text, checked=False):
-        """One choice: a radio button beside a label that wraps.
+    def _option(self, layout, text, checked=False):
+        """One choice: a tick box beside a label that wraps.
 
-        QRadioButton does not wrap its own text, so the label is separate,
-        and clicking it selects the button so the hit area does not shrink.
+        QCheckBox does not wrap its own text, so the label is separate, and
+        clicking it toggles the box so the hit area does not shrink.
         """
         row = QWidget()
         box = QHBoxLayout(row)
         box.setContentsMargins(0, 0, 0, 0)
         box.setSpacing(self._px(6))
 
-        button = QRadioButton()
+        button = QCheckBox()
         button.setFixedWidth(self._px(20))
-        group.addButton(button, index)
         box.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
 
         label = QLabel(text)
         label.setWordWrap(True)
         label.setSizePolicy(QSizePolicy.Policy.Preferred,
                             QSizePolicy.Policy.Minimum)
-        label.mousePressEvent = lambda _event, b=button: b.setChecked(True)
+        label.mousePressEvent = lambda _event, b=button: b.toggle()
         label.setCursor(Qt.CursorShape.PointingHandCursor)
         box.addWidget(label, 1)
 
         layout.addWidget(row)
-        if checked:
-            button.setChecked(True)
+        button.setChecked(checked)
         return button
 
     # ------------------------------------------------------------ 縮放 --
@@ -309,25 +314,26 @@ class LookupDialog(QDialog):
         self._audio = None
         self.play_btn.setEnabled(False)
 
-        self._heading("Definition \u2014 pick one for the card")
+        self._heading("Definitions \u2014 tick any that belong on the card")
         layout = self._options(170)
-        self.def_group = QButtonGroup(self)
+        self.def_picks = []
         for i, text in enumerate(entry.defs):
             plain = text.replace("<em>", "").replace("</em>", "")
-            self._option(layout, self.def_group, i, plain, checked=(i == 0))
+            self.def_picks.append((self._option(layout, plain,
+                                                checked=(i == 0)), plain))
         layout.addStretch(1)
 
-        self._heading("Example sentence \u2014 optional")
+        self._heading("Example sentences \u2014 up to two")
         layout = self._options(150)
-        self.ex_group = QButtonGroup(self)
-        self._option(layout, self.ex_group, -1, "(no sentence)",
-                     checked=not entry.examples)
+        self.ex_picks = []
         for i, text in enumerate(entry.examples):
-            self._option(layout, self.ex_group, i, text, checked=(i == 0))
+            box = self._option(layout, text, checked=(i < MAX_CONTEXTS))
+            box.toggled.connect(lambda on, b=box: self._cap_examples(on, b))
+            self.ex_picks.append((box, text))
         layout.addStretch(1)
 
         row = QHBoxLayout()
-        row.addWidget(QLabel("or type one:"))
+        row.addWidget(QLabel("or type one (it goes first):"))
         self.custom = QLineEdit()
         row.addWidget(self.custom, 1)
         self.body.addLayout(row)
@@ -366,18 +372,27 @@ class LookupDialog(QDialog):
         av_player.play_file(path)
 
     # ------------------------------------------------------------- 加入 --
+    def _cap_examples(self, on, just_ticked):
+        """Keep at most MAX_CONTEXTS sentences ticked.
+
+        Refusing the third tick rather than dropping it silently at add
+        time means the window shows exactly what the card will carry.
+        """
+        if not on:
+            return
+        ticked = [box for box, _text in self.ex_picks if box.isChecked()]
+        if len(ticked) <= MAX_CONTEXTS:
+            return
+        just_ticked.setChecked(False)
+        self.set_status("Two sentences is the limit \u2014 untick one first.")
+
     def _chosen(self):
-        index = self.def_group.checkedId()
-        definition = (self.entry.defs[index] if 0 <= index < len(self.entry.defs)
-                      else (self.entry.defs[0] if self.entry.defs else ""))
-        definition = definition.replace("<em>", "").replace("</em>", "")
-        typed = self.custom.text().strip()
-        if typed:
-            return definition, typed
-        index = self.ex_group.checkedId()
-        sentence = (self.entry.examples[index]
-                    if 0 <= index < len(self.entry.examples) else "")
-        return definition, sentence
+        """(definitions, sentences) as the card will carry them."""
+        return notes.choose(
+            [text for box, text in self.def_picks if box.isChecked()],
+            [text for box, text in self.ex_picks if box.isChecked()],
+            self.custom.text(),
+            self.def_picks[0][1] if self.def_picks else "")
 
     def add(self):
         if self._busy or not self.entry:
@@ -388,7 +403,7 @@ class LookupDialog(QDialog):
 
         deck_name = self.settings.get("deck", "Advanced Vocabulary")
         notetype_name = self.settings.get("model", "MW_Word_of_the_day")
-        definition, context = self._chosen()
+        definitions, sentences = self._chosen()
 
         if notes.find_existing(mw.col, deck_name, self.entry.word):
             self.set_status("%r is already in %s." % (self.entry.word,
@@ -398,11 +413,11 @@ class LookupDialog(QDialog):
 
         # The audio download is network, so it cannot run on this thread.
         mw.taskman.run_in_background(
-            lambda: self._prepare(deck_name, notetype_name, definition,
-                                  context),
+            lambda: self._prepare(deck_name, notetype_name, definitions,
+                                  sentences),
             lambda fut: self._store(fut, deck_name))
 
-    def _prepare(self, deck_name, notetype_name, definition, context):
+    def _prepare(self, deck_name, notetype_name, definitions, sentences):
         sound_tag = ""
         if self.entry.audio_url and self.settings.get("download_audio", True):
             try:
@@ -411,7 +426,7 @@ class LookupDialog(QDialog):
             except Exception:
                 sound_tag = ""        # a card without audio still helps
         return notes.build_fields(
-            word=self.entry.word, definition=definition, context=context,
+            word=self.entry.word, definition=definitions, context=sentences,
             pron=self.entry.pron, pos=self.entry.pos, link=self.entry.link,
             sound_tag=sound_tag)
 

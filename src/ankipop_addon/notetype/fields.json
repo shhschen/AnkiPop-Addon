@@ -2,10 +2,12 @@
   "Key",
   "Word",
   "Context",
+  "Context2",
   "FrontContext",
   "Back",
   "BackDefOnly",
   "Reverse",
   "VocabAudio",
-  "Context Audio"
+  "Context Audio",
+  "Context Audio 2"
 ]
