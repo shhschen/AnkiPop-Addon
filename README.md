@@ -20,7 +20,7 @@ lookups, same cards — see [Which one should I use?](#which-one--該用哪一�
 見[該用哪一個](#which-one--該用哪一個)。
 
 <p align="center">
-  <img src="docs/lookup.png" alt="The lookup window inside Anki: the word 'sail' with noun and verb buttons, the verb's definitions and example sentences, and an Add to Anki button" width="440">
+  <img src="docs/lookup.png" alt="The lookup window inside Anki: the word 'toroidal', its one definition ticked, and a scrolling list of example sentences with the first ticked and a note that two sentences is the limit" width="440">
 </p>
 
 ---

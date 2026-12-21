@@ -141,7 +141,7 @@ of choices rather than guessing which one you meant.
 Several senses become a numbered list on the card; the two sentences sit one
 under the other, each with its own play button.
 
-![The AnkiPop lookup window inside Anki: the word sail, with noun and verb buttons, the verb's definitions and example sentences, and an Add to Anki button](https://raw.githubusercontent.com/shhschen/AnkiPop-Addon/main/docs/lookup.png)
+![The AnkiPop lookup window inside Anki: the word toroidal, its one definition ticked, and a scrolling list of example sentences with the first ticked and a note that two sentences is the limit](https://raw.githubusercontent.com/shhschen/AnkiPop-Addon/main/docs/lookup.png)
 
 No AnkiConnect needed: cards are added through Anki's own collection API,
 so **Ctrl+Z undoes one** the way it undoes anything else.
