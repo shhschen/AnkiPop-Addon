@@ -1,92 +1,637 @@
-/* ============================================================
-   MW_Word_of_the_day — card styling
-   Part of AnkiPop: https://github.com/shhschen/AnkiPop
-   MIT, same as the rest of the project.
+/* ==========================================================================
+   Shared card kit -- the look of the eggrolls JLPT v4 deck, lifted out so
+   the other note types can wear it too.
 
-   Written from scratch for this repository. Only the class names
-   are shared with the cards this note type grew out of — names are
-   the interface the templates and the importer address, so keeping
-   them means existing notes keep rendering. Every declaration here
-   is original.
+   Three things come from there verbatim, because matching them by eye is
+   how a "same look" ends up subtly wrong: the colour tokens (light and
+   dark), the 16px card radius with its hairline border and shadow, and the
+   round speaker button. Everything else is layout glue.
 
-   The palette is one dark theme; Anki's night mode is honoured but
-   the card is dark either way, which is deliberate. Change the
-   custom properties below and everything follows.
-   ============================================================ */
+   Anki marks dark mode with a class, not a media query, so the dark block
+   lists every spelling Anki has used.
+   ========================================================================== */
 
-.card,
-.wordwise-dark {
-  --bg: #151c23;
-  --panel: #1f262e;
-  --border: #2b3540;
-  --text: #e0e3e6;
-  --muted: #959faa;
-  --accent: hsl(50deg 100% 70%);
-  --accent-soft: hsl(50deg 100% 50% / 15%);
-  --accent-line: hsl(50deg 100% 50% / 80%);
-  --radius: 10px;
-  --audio-button-size: 25px;
-  --audio-glyph-size: 17px;
-  --sans: "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --serif: Georgia, "Times New Roman", serif;
+:root {
+  --bg-grouped: #f4f3ef;
+  --bg-surface: #fcfbf9;
+  --bg-tertiary: #f3f1ec;
+
+  --label-primary: #1c1b18;
+  --label-secondary: #57534e;
+  --label-tertiary: #6e6961;
+
+  --fill-neutral: rgba(120, 113, 102, 0.11);
+  --separator: rgba(68, 64, 58, 0.13);
+  --card-border: rgba(68, 64, 58, 0.055);
+  --card-border-width: 1px;
+  --card-shadow: 0 1px 2px rgba(28, 25, 20, 0.035);
+
+  --tint-blue: #005ec4;
+  --tint-blue-bg: rgba(0, 122, 255, 0.11);
+  --tint-blue-bg-active: rgba(0, 122, 255, 0.20);
+  --tint-orange: #c25100;
+  --tint-orange-bg: rgba(255, 149, 0, 0.13);
+  --tint-green: #167a3e;
+  --tint-green-bg: rgba(52, 199, 89, 0.14);
+  --tint-indigo: #4340bd;
+  --tint-purple: #842db8;
+  --tint-red: #c9182b;
+  --tint-red-bg: rgba(255, 59, 48, 0.12);
 }
+
+/* A hairline is 1 device pixel, not 1 CSS pixel. */
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 2dppx) {
+  :root {
+    --card-border: rgba(68, 64, 58, 0.07);
+    --card-border-width: 0.5px;
+  }
+}
+
+:root.night-mode,
+:root.night_mode,
+:root.nightMode,
+[data-bs-theme='dark'],
+.night-mode,
+.night_mode,
+.nightMode {
+  --bg-grouped: #18181b;
+  --bg-surface: #232327;
+  --bg-tertiary: #2e2e34;
+
+  --label-primary: #ececf1;
+  --label-secondary: #b4b4be;
+  --label-tertiary: #94949f;
+
+  --fill-neutral: rgba(255, 255, 255, 0.09);
+  --separator: rgba(255, 255, 255, 0.09);
+  --card-border: transparent;
+  --card-shadow: none;
+
+  --tint-blue: #58a6ff;
+  --tint-blue-bg: rgba(88, 166, 255, 0.16);
+  --tint-blue-bg-active: rgba(88, 166, 255, 0.28);
+  --tint-orange: #ffb340;
+  --tint-orange-bg: rgba(255, 179, 64, 0.17);
+  --tint-green: #4cd97b;
+  --tint-green-bg: rgba(76, 217, 123, 0.17);
+  --tint-indigo: #a9a7ff;
+  --tint-purple: #d084ff;
+  --tint-red: #ff6961;
+  --tint-red-bg: rgba(255, 105, 97, 0.18);
+}
+
+/* -------------------------------------------------------------------------
+   Page
+   ------------------------------------------------------------------------- */
 
 .card {
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--sans);
-  font-size: 16px;
-  line-height: 1.6;
+  margin: 0;
+  padding: 14px 10px 22px;
+  background-color: var(--bg-grouped);
+  color: var(--label-primary);
   text-align: left;
-  padding: 0;
+  font-size: 18px;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans TC',
+               'PingFang TC', 'Microsoft JhengHei', Roboto, sans-serif;
 }
 
-.card-wrapper {
+.kit {
+  --text-caption: 12.5px;
+  --text-subhead: 15.5px;
+  --text-body: 18px;
+  --text-title3: 20.5px;
+  --text-hero: 38px;
+
+  --radius-card: 16px;
+  --radius-callout: 10px;
+
+  --card-pad-x: 16px;
+  --card-pad-y: 14px;
+  --section-gap: 12px;
+
+  --hero-btn: 48px;
+  --sent-btn: 44px;
+
+  display: block;
+  max-width: 620px;
+  margin: 0 auto;
+  font-size: var(--text-body);
+}
+
+/* -------------------------------------------------------------------------
+   Surfaces. A hero block and an answer block stack into one rounded card:
+   the hero loses its bottom corners, the answer loses its top ones.
+   ------------------------------------------------------------------------- */
+
+.kit-card {
+  background-color: var(--bg-surface);
+  border: var(--card-border-width) solid var(--card-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+
+.kit-pad {
+  padding: var(--card-pad-y) var(--card-pad-x);
+}
+
+.kit-card + .kit-card {
+  margin-top: var(--section-gap);
+}
+
+.kit-joined-top {
+  border-bottom-width: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  box-shadow: none;
+}
+
+.kit-joined-bottom {
+  margin-top: 0;
+  border-top-width: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+/* -------------------------------------------------------------------------
+   Type
+   ------------------------------------------------------------------------- */
+
+.kit-hero {
+  font-size: var(--text-hero);
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: -0.012em;
+  word-break: break-word;
+}
+
+.kit-reading {
+  font-size: var(--text-title3);
+  color: var(--label-secondary);
+}
+
+.kit-def {
+  font-size: var(--text-body);
+  color: var(--label-primary);
+}
+
+.kit-def ol,
+.kit-def ul {
+  margin: 0;
+  padding-left: 1.25em;
+}
+
+.kit-def li {
+  margin: 3px 0;
+}
+
+.kit-def li::marker {
+  color: var(--label-tertiary);
+}
+
+.kit-label {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  color: var(--label-tertiary);
+}
+
+.kit-muted {
+  color: var(--label-secondary);
+}
+
+/* Pills: part of speech, category, any short tag. */
+.kit-pill {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.10em 0.5em;
+  margin-right: 0.38em;
+  border-radius: var(--radius-callout);
+  background: var(--fill-neutral);
+  color: var(--label-secondary);
+  font-size: var(--text-subhead);
+  font-style: normal;
+  vertical-align: 0.14em;
+}
+
+.kit-pill-blue   { background: var(--tint-blue-bg);   color: var(--tint-blue); }
+.kit-pill-orange { background: var(--tint-orange-bg); color: var(--tint-orange); }
+.kit-pill-green  { background: var(--tint-green-bg);  color: var(--tint-green); }
+.kit-pill-red    { background: var(--tint-red-bg);    color: var(--tint-red); }
+
+/* A tinted aside inside a card. */
+.kit-callout {
+  display: block;
+  margin-top: 8px;
+  padding: 0.45em 0.68em;
+  border-radius: var(--radius-callout);
+  background: var(--bg-tertiary);
+  font-size: var(--text-subhead);
+  color: var(--label-secondary);
+}
+
+/* -------------------------------------------------------------------------
+   Rows -- one example sentence per row, hairline between, play button right
+   ------------------------------------------------------------------------- */
+
+.kit-rows {
   display: flex;
-  justify-content: center;
-  padding: 18px 14px;
+  flex-direction: column;
 }
 
-#wordwise-content {
-  width: 100%;
-  max-width: 34em;
-}
-
-/* ------------------------------------------------- 正面 / front ---- */
-.card-front {
+.kit-row {
   position: relative;
-  padding: 30px 22px 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px var(--card-pad-x);
 }
 
-.word-only {
+.kit-row + .kit-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--card-pad-x);
+  right: var(--card-pad-x);
+  height: 1px;
+  background-color: var(--separator);
+  transform: scaleY(0.5);
+  transform-origin: center top;
+}
+
+.kit-row-text {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1em;
+}
+
+.kit-row-sub {
+  font-size: var(--text-subhead);
+  color: var(--label-secondary);
+}
+
+.kit-row-audio {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 4em;
+  margin-right: calc(-0.14 * var(--sent-btn));
 }
 
-.target-word {
-  font-family: var(--serif);
-  font-size: 34px;
+.kit-row-audio:empty {
+  display: none;
+}
+
+/* -------------------------------------------------------------------------
+   The speaker button. Anki renders [sound:] as
+   <a class="replay-button soundLink"><svg class="playImage">...</svg></a>;
+   kitSpeakers() below swaps the triangle for a speaker and the CSS makes it
+   a round tinted target.
+   ------------------------------------------------------------------------- */
+
+.kit .replay-button,
+.kit .soundLink {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  width: var(--sent-btn);
+  height: var(--sent-btn);
+  border-radius: 50%;
+  color: var(--tint-blue);
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.kit .kit-hero-audio .replay-button,
+.kit .kit-hero-audio .soundLink {
+  width: var(--hero-btn);
+  height: var(--hero-btn);
+}
+
+.kit .replay-button::after,
+.kit .soundLink::after {
+  content: '';
+  position: absolute;
+  top: 6%;
+  right: 6%;
+  bottom: 6%;
+  left: 6%;
+  border-radius: 50%;
+  background: transparent;
+  transition: background 0.12s ease-out;
+}
+
+.kit .replay-button:hover::after,
+.kit .soundLink:hover::after {
+  background: var(--tint-blue-bg);
+}
+
+.kit .replay-button:active,
+.kit .soundLink:active {
+  transform: scale(0.91);
+}
+
+.kit .replay-button:active::after,
+.kit .soundLink:active::after {
+  background: var(--tint-blue-bg-active);
+}
+
+.kit .replay-button:focus-visible,
+.kit .soundLink:focus-visible {
+  outline: 2px solid var(--tint-blue);
+  outline-offset: -2px;
+}
+
+.kit .replay-button svg,
+.kit .soundLink svg {
+  position: relative;
+  z-index: 1;
+  width: min(1.00em, 54%) !important;
+  height: min(1.00em, 54%) !important;
+}
+
+.kit .kit-hero-audio svg {
+  width: min(1.15em, 58%) !important;
+  height: min(1.15em, 58%) !important;
+}
+
+/* Anki's own play triangle, if the swap has not run yet. */
+.kit .replay-button svg circle,
+.kit .soundLink svg circle {
+  display: none;
+}
+
+.kit .replay-button svg polygon,
+.kit .soundLink svg polygon {
+  fill: currentColor;
+}
+
+.kit .replay-button svg.kit-speaker path,
+.kit .soundLink svg.kit-speaker path {
+  fill: none;
+  stroke: currentColor;
+}
+
+.kit .replay-button svg.kit-speaker polygon,
+.kit .soundLink svg.kit-speaker polygon {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* ==========================================================================
+   MW_Word_of_the_day -- the kit mapped onto the lookup-* class names the
+   Back field already carries, so the HTML AnkiPop writes stays untouched.
+   ========================================================================== */
+
+.wordwise-dark,
+.card-wrapper {
+  display: block;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+#wordwise-content {
+  display: block;
+}
+
+/* The word block and everything under it are one rounded card. */
+.lookup-card {
+  position: relative;
+  background-color: var(--bg-surface);
+  border: var(--card-border-width) solid var(--card-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+
+.lookup-card-inner {
+  padding: var(--card-pad-y) var(--card-pad-x);
+}
+
+.lookup-header {
+  margin-bottom: 6px;
+}
+
+.lookup-word {
+  font-size: var(--text-hero);
   font-weight: 600;
-  letter-spacing: 0.01em;
-  background: var(--accent-soft);
-  border-bottom: 2px solid var(--accent-line);
-  padding: 0.05em 0.25em 0.02em;
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+  color: var(--label-primary);
+  word-break: break-word;
 }
 
-/* ---------------------------------------------- 語言標記 / badge ---- */
+/* Reading on the left, speaker on the right. */
+.lookup-pronunciation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 0 0;
+  margin-right: calc(-0.14 * var(--hero-btn));
+  font-size: var(--text-title3);
+  color: var(--label-secondary);
+}
+
+.lookup-pronunciation-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.audio-button-anki {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.audio-button-anki:empty {
+  display: none;
+}
+
+/* Part of speech as a pill, like the deck's 詞性. */
+.lookup-meta {
+  margin: 8px 0 4px;
+}
+
+.lookup-part-of-speech {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.10em 0.5em;
+  border-radius: var(--radius-callout);
+  background: var(--fill-neutral);
+  color: var(--label-secondary);
+  font-size: var(--text-subhead);
+  font-style: normal;
+  vertical-align: 0.14em;
+}
+
+.lookup-definition {
+  font-size: var(--text-body);
+  color: var(--label-primary);
+}
+
+.lookup-definition-list {
+  margin: 0;
+  padding-left: 1.25em;
+}
+
+.lookup-definition-list li {
+  margin: 3px 0;
+}
+
+.lookup-definition-list li::marker {
+  color: var(--label-tertiary);
+}
+
+/* Example sentences: full-bleed rows with a hairline between, exactly as
+   the JLPT deck lists them. The inner padding is cancelled so the rule
+   runs the width of the card. */
+.lookup-context {
+  margin: var(--card-pad-y) calc(-1 * var(--card-pad-x))
+          calc(-1 * var(--card-pad-y));
+  padding-top: 10px;
+  border-top: var(--card-border-width) solid var(--separator);
+}
+
+.lookup-context-label {
+  display: block;
+  padding: 0 var(--card-pad-x);
+  margin-bottom: 2px;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--label-tertiary);
+}
+
+.lookup-context-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px var(--card-pad-x);
+  margin: 0;
+  border: 0;
+}
+
+.lookup-context-row + .lookup-context-row {
+  margin-top: 0;
+  padding-top: 9px;
+  border-top: 0;
+}
+
+.lookup-context-row + .lookup-context-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--card-pad-x);
+  right: var(--card-pad-x);
+  height: 1px;
+  background-color: var(--separator);
+  transform: scaleY(0.5);
+  transform-origin: center top;
+}
+
+.lookup-context-text {
+  flex: 1 1 0%;
+  min-width: 0;
+  font-size: var(--text-subhead);
+  color: var(--label-secondary);
+}
+
+/* The word being learned, highlighted inside its own example. */
+.lookup-context-text .context-target,
+.lookup-context-text .target-word,
+.lookup-context-text em {
+  color: var(--tint-orange);
+  font-style: normal;
+  font-weight: 600;
+  border-bottom: 0.09em solid var(--tint-orange);
+}
+
+.lookup-context-audio {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: calc(-0.14 * var(--sent-btn));
+  background: none;
+  border: 0;
+}
+
+.lookup-context-audio:empty {
+  display: none;
+}
+
+.lookup-audio-button {
+  display: none;
+}
+
+/* Footer and the update badge. */
+.lookup-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: var(--section-gap);
+  padding: 0 4px;
+  font-size: var(--text-caption);
+  color: var(--label-tertiary);
+}
+
+.lookup-footer-brand,
+.lookup-footer-report {
+  color: var(--label-tertiary);
+  text-decoration: none;
+}
+
+.reverse-label,
+.reverse-label-wrapper {
+  font-size: var(--text-caption);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--label-tertiary);
+}
+
+.word-only .lookup-card-inner {
+  padding-bottom: var(--card-pad-y);
+}
+
+hr#answer {
+  display: none;
+}
+
+/* The EN -> EN badge and its hover tooltip, which the old sheet pinned to
+   the card's top-right corner. Without these rules both the badge and the
+   tooltip text render inline and read as "EN -> ENEnglish -> English". */
 .wordwise-language-indicator-wrapper {
   position: absolute;
-  top: 14px;
-  right: 16px;
+  top: 12px;
+  right: 14px;
+  z-index: 2;
 }
 
 .wordwise-language-indicator {
   position: relative;
-  font-size: 11px;
+  font-size: var(--text-caption);
   letter-spacing: 0.08em;
-  color: var(--muted);
+  color: var(--label-tertiary);
   cursor: default;
 }
 
@@ -95,227 +640,29 @@
   top: 130%;
   right: 0;
   white-space: nowrap;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 3px 7px;
-  font-size: 11px;
-  color: var(--text);
+  padding: 4px 8px;
+  border-radius: var(--radius-callout);
+  background: var(--bg-tertiary);
+  border: var(--card-border-width) solid var(--card-border);
+  color: var(--label-secondary);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.12s ease;
+  transition: opacity 0.15s ease-out;
 }
 
-.wordwise-language-indicator:hover .wordwise-language-tooltip { opacity: 1; }
-
-/* -------------------------------------------------- 背面 / back ---- */
-.lookup-card {
-  position: relative;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+.wordwise-language-indicator:hover .wordwise-language-tooltip {
+  opacity: 1;
 }
 
-.lookup-card-inner { padding: 20px 22px 16px; }
-
-.lookup-header { margin-bottom: 10px; }
-
-.lookup-word {
-  font-family: var(--serif);
-  font-size: 27px;
-  font-weight: 600;
-  background: var(--accent-soft);
-  border-bottom: 2px solid var(--accent-line);
-  display: inline-block;
-  padding: 0.02em 0.22em;
-}
-
-.lookup-pronunciation {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 7px;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.lookup-pronunciation-text { font-family: var(--serif); }
-
-.lookup-meta {
-  margin-top: 4px;
-  padding-bottom: 9px;
-  border-bottom: 1px solid var(--border);
-}
-
-.lookup-part-of-speech {
-  font-style: italic;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.lookup-definition {
-  margin-top: 12px;
-  font-size: 16px;
-  font-weight: 500;
-}
-
-/* 選了不只一個釋義時才會有這個清單。只選一個的卡（牌組裡絕大多數）
-   釋義還是直接寫在 .lookup-definition 裡，沒有多一層。 */
-.lookup-definition-list {
-  margin: 0;
-  padding-left: 1.3em;
-}
-
-.lookup-definition-list li { margin: 3px 0; }
-
-.lookup-definition-list li::marker { color: var(--muted); }
-
-/* --------------------------------------------- 例句 / context ---- */
-.lookup-context { margin-top: 16px; }
-
-.lookup-context-label {
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin-bottom: 4px;
-}
-
-.lookup-context-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* 第二句：跟第一句之間留一行的距離，前面一條細線把兩句分開，
-   省掉再寫一個「Context 2」標題。只有兩句都在時才出現。 */
-.lookup-context-row + .lookup-context-row {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-
-.lookup-context-text {
-  flex: 1;
-  font-size: 15px;
-  font-style: italic;
-  color: var(--muted);
-}
-
-/* 目標單字：由樣板的 JS 依 Word 欄位找出來後包上 .context-target，
-   不是靠 Context 欄位自己的標記 —— 那些標記來源不一致。 */
-.lookup-context-text .context-target {
-  color: var(--accent);
-  font-weight: 600;
-  font-style: inherit;     /* 例句本身已經是斜體，不要再疊一層 */
-}
-
-/* 例句播放鍵的位置：比照 eggrolls-JLPT10k-v3.5 的 .SentAudio，
-   例句右側、垂直置中。按鈕長什麼樣子寫在下面
-   「音檔 / audio」那一段，跟單字那一顆共用。 */
-.lookup-context-audio { flex: none; }
-
-/* ------------------------------------------------- 音檔 / audio ---- */
-
-/* 兩顆播放鍵用同一套樣式：單字的在音標旁邊，例句的在例句右側。
-   兩顆都是 Anki 原生的 .replay-button，由 Back.html 的 JS 從隱藏的
-   來源搬過來。原生按鈕在桌面版、AnkiMobile、AnkiDroid 上都能直接
-   點，所以不再像以前那樣另做一顆再轉發點擊。 */
-.audio-button-anki,
-.lookup-context-audio {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* 沒有音檔的卡，JS 搬不到東西，槽留空——不要留一塊空白 */
-.audio-button-anki:empty,
-.lookup-context-audio:empty { display: none; }
-
-.audio-button-anki .replay-button,
-.lookup-context-audio .replay-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--audio-button-size);
-  height: var(--audio-button-size);
-  margin: 0;
-  border-radius: 50%;
-  cursor: pointer;
-  transition: background 0.12s ease;
-}
-
-.audio-button-anki .replay-button:hover,
-.lookup-context-audio .replay-button:hover { background: var(--accent-soft); }
-
-.audio-button-anki .replay-button svg,
-.lookup-context-audio .replay-button svg {
-  display: block;
-  width: var(--audio-glyph-size);
-  height: var(--audio-glyph-size);
-}
-
-.audio-button-anki .replay-button svg circle,
-.lookup-context-audio .replay-button svg circle {
-  fill: none;
-  stroke: var(--muted);
-  stroke-width: 3px;
-}
-
-.audio-button-anki .replay-button svg path,
-.lookup-context-audio .replay-button svg path { fill: var(--muted); }
-
-.audio-button-anki .replay-button:hover svg circle,
-.lookup-context-audio .replay-button:hover svg circle { stroke: var(--accent); }
-
-.audio-button-anki .replay-button:hover svg path,
-.lookup-context-audio .replay-button:hover svg path { fill: var(--accent); }
-
-.audio-button-container {
-  display: inline-flex;
-  align-items: center;
-}
-
-/* 以前那顆自製的播放鍵。舊卡的 HTML 裡還留著它，連同 Wordwise
-   寫的 inline onclick（會跑去拿 Cambridge 的網址），所以藏起來，
-   不讓它作用。 */
+/* The non-Anki fallback play button: a bare triangle beside the real one. */
 .audio-button-web,
-.lookup-audio-button { display: none; }
-
-/* ------------------------------------------- 反向卡 / reverse ---- */
-.reverse-label-wrapper {
-  position: absolute;
-  top: 12px;
-  right: 16px;
+.audio-button-container .audio-button-web {
+  display: none;
 }
 
-.reverse-label {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-}
-
-.reverse-spacer { height: 6px; }
-
-/* ------------------------------------------------ 頁尾 / footer ---- */
-.lookup-footer {
-  margin-top: 18px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-
-.lookup-footer-brand,
-.lookup-footer-report {
-  font-size: 12px;
-  color: var(--muted);
-  text-decoration: none;
-}
-
-.lookup-footer-brand:hover { color: var(--accent); }
-
-/* ------------------------------------------------ 手機 / mobile ---- */
-@media (max-width: 420px) {
-  .lookup-card-inner { padding: 16px 16px 12px; }
-  .target-word { font-size: 28px; }
-  .lookup-word { font-size: 23px; }
+/* kit.css centres the card; this sheet loads after it, so say so again
+   rather than letting the reset above win. */
+.wordwise-dark.kit {
+  max-width: 620px;
+  margin: 0 auto;
 }

@@ -1,4 +1,4 @@
-<div class="wordwise-dark">
+<div class="wordwise-dark kit">
 	<div class="card-wrapper">
 		<div id="wordwise-content">
   		{{Back}}
@@ -292,5 +292,39 @@
     setTimeout(() => clearInterval(hlTimer), 5000);
   }
 
+})();
+</script>
+
+<script>
+/* Swap Anki's play triangle for the JLPT deck's speaker, and give the
+   button a label. Runs on every card side; idempotent, because Anki
+   reuses the webview and this script runs again on each answer. */
+(function () {
+  'use strict';
+
+  var SPEAKER =
+    '<svg class="kit-speaker" viewBox="1 0 23 24" fill="none" stroke="currentColor"' +
+    ' stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>' +
+    '<path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>' +
+    '<path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>';
+
+  function kitSpeakers() {
+    var buttons = document.querySelectorAll('.kit .replay-button, .kit .soundLink');
+    for (var i = 0; i < buttons.length; i++) {
+      var b = buttons[i];
+      if (b.dataset.kitSpeaker === '1') continue;
+      if (b.querySelector('svg.kit-speaker')) { b.dataset.kitSpeaker = '1'; continue; }
+      b.innerHTML = SPEAKER;
+      b.dataset.kitSpeaker = '1';
+      if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', 'Play audio');
+      b.setAttribute('role', 'button');
+    }
+  }
+
+  kitSpeakers();
+  // Anki fills some sound slots a tick after the card is shown.
+  setTimeout(kitSpeakers, 0);
+  setTimeout(kitSpeakers, 120);
 })();
 </script>
