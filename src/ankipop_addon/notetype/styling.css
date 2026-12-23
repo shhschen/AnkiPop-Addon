@@ -408,6 +408,43 @@
   display: block;
 }
 
+/* ------------------------------------------------------- 正面 / front ----
+   The question side is its own rounded card, the same surface as the
+   answer's .lookup-card. Without these rules .card-front has no
+   `position`, so the EN -> EN badge -- which is absolutely positioned --
+   escapes to the top-left of the screen and the word falls out of the
+   card entirely. */
+.card-front {
+  position: relative;
+  padding: 30px var(--card-pad-x) 34px;
+  background-color: var(--bg-surface);
+  border: var(--card-border-width) solid var(--card-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
+}
+
+.word-only {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.2em;
+}
+
+/* The word itself, marked the way it is marked inside an example
+   sentence on the answer -- same orange, same hairline underneath. */
+.word-only .target-word {
+  font-size: var(--text-hero);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+  text-align: center;
+  color: var(--label-primary);
+  word-break: break-word;
+  padding-bottom: 0.04em;
+  border-bottom: 0.055em solid var(--tint-orange);
+}
+
+
 /* The word block and everything under it are one rounded card. */
 .lookup-card {
   position: relative;
