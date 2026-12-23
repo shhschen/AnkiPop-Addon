@@ -28,7 +28,7 @@ inside Anki wants the standalone AnkiPop, which does the same job from its
 own process.
 """
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 from aqt import gui_hooks, mw
 from aqt.qt import QAction, QKeySequence
